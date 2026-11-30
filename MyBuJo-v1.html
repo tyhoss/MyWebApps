@@ -1,0 +1,2760 @@
+```html
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BuJo Time Table — 子彈筆記時間表工作台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            paper: {
+              bg: '#FAF9F6',
+              card: '#FFFFFF',
+              cream: '#F5F1E8',
+              border: '#E6E4DD',
+              ink: '#26292E',
+              muted: '#6E737D',
+              accent: '#4A6B62',
+              accentLight: '#EBF1EF',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar and dot-grid aesthetics */
+    body {
+      background-color: #FAF9F6;
+      color: #26292E;
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .dot-grid-bg {
+      background-color: #FAF9F6;
+      background-image: radial-gradient(#D5D2C8 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Bottom sheet slide-up animation */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-sheet {
+      animation: slideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* Safe area bottom padding for mobile */
+    .pb-safe {
+      padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5rem);
+    }
+    .bottom-nav-safe {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+  </style>
+</head>
+<body class="dot-grid-bg min-h-screen flex flex-col selection:bg-emerald-100">
+
+  <!-- Toast Notification Banner (Replaces alert) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] pointer-events-none flex flex-col items-center gap-2 w-[90%] max-w-sm"></div>
+
+  <!-- Top Header Bar -->
+  <header class="sticky top-0 z-30 bg-[#FAF9F6]/90 backdrop-blur-md border-b border-paper-border px-4 py-3">
+    <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+      <!-- Left: App Title & Current Sync Status -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-paper-accent text-white flex items-center justify-center font-mono font-bold text-sm shadow-sm shrink-0">
+          •×
+        </div>
+        <div class="truncate">
+          <div class="flex items-center gap-1.5">
+            <h1 id="header-title" class="text-base font-bold tracking-tight text-paper-ink truncate">今日時間表</h1>
+            <span id="today-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-100 text-emerald-800 shrink-0">TODAY</span>
+          </div>
+          <p id="header-subtitle" class="text-xs text-paper-muted font-mono truncate">Loading...</p>
+        </div>
+      </div>
+
+      <!-- Right: Quick Actions (Export Image + Add Entry) -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="openExportModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-paper-border text-paper-ink text-xs font-semibold shadow-sm active:scale-95 transition">
+          <svg class="w-4 h-4 text-paper-accent" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>匯出圖</span>
+        </button>
+        <button onclick="openEntryModal()" class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-paper-accent text-white text-xs font-semibold shadow-sm active:scale-95 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>新增</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Floating "Return to Today" Pill Button (Appears when navigated away from current period) -->
+  <button id="floating-today-btn" onclick="jumpToToday()" class="hidden fixed bottom-20 right-4 z-40 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-paper-ink text-white text-xs font-semibold shadow-lg active:scale-95 transition">
+    <svg class="w-3.5 h-3.5 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+    </svg>
+    <span id="floating-today-label">返今日</span>
+  </button>
+
+  <!-- Main Content Container -->
+  <main id="app-content" class="flex-1 w-full max-w-2xl mx-auto px-4 pt-3 pb-safe">
+    <!-- Dynamic view injected here -->
+  </main>
+
+  <!-- Bottom Navigation Bar (Mobile-First One-Handed Thumb Zone) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-paper-border bottom-nav-safe">
+    <div class="max-w-2xl mx-auto grid grid-cols-5 h-16">
+      <button onclick="switchTab('daily')" data-tab="daily" class="nav-btn flex flex-col items-center justify-center gap-1 text-paper-accent font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span class="text-[11px]">Daily 日程</span>
+      </button>
+      <button onclick="switchTab('weekly')" data-tab="weekly" class="nav-btn flex flex-col items-center justify-center gap-1 text-paper-muted">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+        </svg>
+        <span class="text-[11px]">Weekly 週表</span>
+      </button>
+      <button onclick="switchTab('monthly')" data-tab="monthly" class="nav-btn flex flex-col items-center justify-center gap-1 text-paper-muted">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        <span class="text-[11px]">Monthly 月曆</span>
+      </button>
+      <button onclick="switchTab('search')" data-tab="search" class="nav-btn flex flex-col items-center justify-center gap-1 text-paper-muted">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        <span class="text-[11px]">Search 搜尋</span>
+      </button>
+      <button onclick="switchTab('settings')" data-tab="settings" class="nav-btn flex flex-col items-center justify-center gap-1 text-paper-muted">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+        </svg>
+        <span class="text-[11px]">設定/範本</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal Backdrop & Bottom Sheet Container -->
+  <div id="modal-root" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] flex items-end sm:items-center justify-center" onclick="closeModalOnBackdrop(event)">
+    <div id="modal-sheet" class="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-paper-border max-h-[90vh] flex flex-col overflow-hidden animate-sheet">
+      <!-- Modal content dynamically rendered -->
+    </div>
+  </div>
+
+  <!-- Hidden Canvas for High-DPI Image Export -->
+  <canvas id="export-canvas" class="hidden"></canvas>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. DATA MODEL, LOCALSTORAGE PERSISTENCE & DEFAULT PRESETS
+     * ============================================================================
+     */
+    const STORAGE_KEY = 'bujo_timetable_v1';
+
+    // Default pastel/Morandi category presets tailored for work + music + daily life
+    const DEFAULT_CATEGORIES = [
+      { id: 'cat-work', name: '正職 Work', color: '#E2E8F0', text: '#334155', dot: '#64748B' },
+      { id: 'cat-teach', name: '教笛 Teaching', color: '#FEF3C7', text: '#78350F', dot: '#D97706' },
+      { id: 'cat-music', name: '作曲/編曲 Music', color: '#D1FAE5', text: '#065F46', dot: '#059669' },
+      { id: 'cat-workout', name: '運動 Workout', color: '#FFE4E6', text: '#881337', dot: '#E11D48' },
+      { id: 'cat-rest', name: '休息/日常 Rest', color: '#E0E7FF', text: '#3730A3', dot: '#4F46E5' }
+    ];
+
+    // Default custom fields (Location, Project Tag, Focus Level)
+    const DEFAULT_CUSTOM_FIELDS = [
+      { id: 'cf-location', name: '地點 / 平台', placeholder: '例：Cubase / 練琴房 / 公司', type: 'text' },
+      { id: 'cf-project', name: '專案標籤', placeholder: '例：#旋律練習 / #無聲車廂', type: 'text' },
+      { id: 'cf-focus', name: '專注度', placeholder: '高專注 / 中等 / 輕鬆', type: 'select', options: ['高專注', '中等', '輕鬆'] }
+    ];
+
+    // Default habits for Weekly / Monthly dot tracker
+    const DEFAULT_HABITS = [
+      { id: 'hab-music', name: '作曲/練琴 30m' },
+      { id: 'hab-workout', name: '伸展/運動' },
+      { id: 'hab-sleep', name: '01:00 前睡覺' }
+    ];
+
+    // Bullet Journal signifiers
+    const SIGNIFIERS = [
+      { key: 'task', symbol: '•', label: '待辦 Task' },
+      { key: 'done', symbol: '×', label: '完成 Done' },
+      { key: 'migrated', symbol: '>', label: '順延 Migrated' },
+      { key: 'note', symbol: '—', label: '筆記 Note' }
+    ];
+
+    // Helper: Format Date object to local YYYY-MM-DD
+    function toDateStr(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // Helper: Parse YYYY-MM-DD to local Date object at 00:00:00
+    function parseDateStr(str) {
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    // Helper: Add days to YYYY-MM-DD
+    function addDays(dateStr, delta) {
+      const dt = parseDateStr(dateStr);
+      dt.setDate(dt.getDate() + delta);
+      return toDateStr(dt);
+    }
+
+    // Helper: Get Monday of the week containing dateStr
+    function getWeekStart(dateStr) {
+      const dt = parseDateStr(dateStr);
+      const day = dt.getDay(); // 0=Sun, 1=Mon...
+      const diff = day === 0 ? -6 : 1 - day;
+      dt.setDate(dt.getDate() + diff);
+      return toDateStr(dt);
+    }
+
+    // Generate seed data for first-time users so the app feels immediately alive
+    function buildSeedData() {
+      const today = toDateStr(new Date());
+      const yesterday = addDays(today, -1);
+      const tomorrow = addDays(today, 1);
+
+      return {
+        categories: DEFAULT_CATEGORIES,
+        customFields: DEFAULT_CUSTOM_FIELDS,
+        habits: DEFAULT_HABITS,
+        habitLogs: {
+          [yesterday]: ['hab-music', 'hab-sleep'],
+          [today]: ['hab-music']
+        },
+        entries: [
+          {
+            id: 'seed-1',
+            date: today,
+            type: 'block', // 'block' (has start/end time) or 'log' (rapid log task/note)
+            startTime: '09:00',
+            endTime: '18:00',
+            title: '正職工作',
+            categoryId: 'cat-work',
+            signifier: 'task',
+            starred: false,
+            notes: '處理日常專案進度與會議',
+            customValues: { 'cf-location': '辦公室', 'cf-focus': '中等' }
+          },
+          {
+            id: 'seed-2',
+            date: today,
+            type: 'block',
+            startTime: '20:15',
+            endTime: '21:45',
+            title: '作曲編曲：副歌弦樂 Voicing',
+            categoryId: 'cat-music',
+            signifier: 'task',
+            starred: true,
+            notes: '試用大提琴低音鋪底，調整第二段轉調',
+            customValues: { 'cf-location': 'Cubase Home Studio', 'cf-project': '#新歌Demo', 'cf-focus': '高專注' }
+          },
+          {
+            id: 'seed-3',
+            date: today,
+            type: 'block',
+            startTime: '22:00',
+            endTime: '22:45',
+            title: '拉筋伸展 ＋ 閱讀',
+            categoryId: 'cat-workout',
+            signifier: 'task',
+            starred: false,
+            notes: '',
+            customValues: { 'cf-focus': '輕鬆' }
+          },
+          {
+            id: 'seed-4',
+            date: today,
+            type: 'log',
+            title: 'Bounce 副歌 30 秒 rough mix 聽下效果',
+            categoryId: 'cat-music',
+            signifier: 'task',
+            starred: true,
+            notes: '',
+            customValues: { 'cf-project': '#新歌Demo' }
+          },
+          {
+            id: 'seed-5',
+            date: today,
+            type: 'log',
+            title: '買替換琴弦同五線譜筆記簿',
+            categoryId: 'cat-rest',
+            signifier: 'note',
+            starred: false,
+            notes: '',
+            customValues: {}
+          },
+          {
+            id: 'seed-6',
+            date: yesterday,
+            type: 'log',
+            title: '整理上週錄音素材與備份工程檔',
+            categoryId: 'cat-music',
+            signifier: 'task',
+            starred: false,
+            notes: '',
+            customValues: { 'cf-location': '外接硬碟' }
+          },
+          {
+            id: 'seed-7',
+            date: tomorrow,
+            type: 'block',
+            startTime: '19:30',
+            endTime: '21:00',
+            title: '教笛課堂（2節）',
+            categoryId: 'cat-teach',
+            signifier: 'task',
+            starred: false,
+            notes: '準備練習曲譜',
+            customValues: { 'cf-location': '琴行' }
+          }
+        ],
+        templates: [
+          {
+            id: 'tpl-weekday',
+            name: '平日返工＋夜晚創作日',
+            scope: 'day',
+            items: [
+              { type: 'block', startTime: '09:00', endTime: '18:00', title: '正職工作', categoryId: 'cat-work', signifier: 'task', starred: false, notes: '', customValues: {} },
+              { type: 'block', startTime: '20:15', endTime: '21:45', title: '作曲 / 編曲專注時段', categoryId: 'cat-music', signifier: 'task', starred: true, notes: '', customValues: { 'cf-focus': '高專注' } },
+              { type: 'log', title: '今日 3 個核心小目標檢視', categoryId: 'cat-rest', signifier: 'task', starred: false, notes: '', customValues: {} }
+            ]
+          },
+          {
+            id: 'tpl-sat',
+            name: '星期六教笛＋自由創作',
+            scope: 'day',
+            items: [
+              { type: 'block', startTime: '10:30', endTime: '13:00', title: '教笛課堂', categoryId: 'cat-teach', signifier: 'task', starred: false, notes: '', customValues: {} },
+              { type: 'block', startTime: '15:00', endTime: '18:00', title: '深度作曲 / 錄音', categoryId: 'cat-music', signifier: 'task', starred: true, notes: '', customValues: { 'cf-focus': '高專注' } }
+            ]
+          }
+        ],
+        settings: {
+          collapseNightHours: true, // Auto-collapse 01:00 - 06:00 if empty
+          monthlyMode: 'grid' // 'grid' or 'vertical'
+        }
+      };
+    }
+
+    // Load or initialize state
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const seed = buildSeedData();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
+          return seed;
+        }
+        const parsed = JSON.parse(raw);
+        // Ensure backward compatibility if fields are missing
+        return {
+          categories: parsed.categories || DEFAULT_CATEGORIES,
+          customFields: parsed.customFields || DEFAULT_CUSTOM_FIELDS,
+          habits: parsed.habits || DEFAULT_HABITS,
+          habitLogs: parsed.habitLogs || {},
+          entries: parsed.entries || [],
+          templates: parsed.templates || [],
+          settings: {
+            collapseNightHours: parsed.settings?.collapseNightHours ?? true,
+            monthlyMode: parsed.settings?.monthlyMode || 'grid'
+          }
+        };
+      } catch (e) {
+        console.error('Failed to load state:', e);
+        return buildSeedData();
+      }
+    }
+
+    let appData = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      } catch (e) {
+        showToast('儲存空間已滿或無法寫入本地儲存', 'error');
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 2. AUTO-SYNC TO CURRENT DATE (REAL-TIME & MIDNIGHT CROSSING DETECTION)
+     * ============================================================================
+     */
+    let realTodayStr = toDateStr(new Date());
+
+    let uiState = {
+      activeTab: 'daily', // 'daily' | 'weekly' | 'monthly' | 'search' | 'settings'
+      selectedDate: realTodayStr, // Used by Daily & Weekly highlight
+      selectedWeekStart: getWeekStart(realTodayStr),
+      selectedMonth: realTodayStr.slice(0, 7), // YYYY-MM
+      yesterdayBannerDismissedFor: null,
+      searchQuery: '',
+      searchCategory: 'all',
+      searchSignifier: 'all',
+      searchRange: 'all' // 'all' | 'week' | 'month'
+    };
+
+    // Sync views automatically when day changes (on load, visibilitychange, or midnight tick)
+    function syncWithRealClock(forceJump = false) {
+      const nowStr = toDateStr(new Date());
+      const dayChanged = nowStr !== realTodayStr;
+
+      if (dayChanged || forceJump) {
+        realTodayStr = nowStr;
+        uiState.selectedDate = realTodayStr;
+        uiState.selectedWeekStart = getWeekStart(realTodayStr);
+        uiState.selectedMonth = realTodayStr.slice(0, 7);
+        renderApp();
+        if (dayChanged && !forceJump) {
+          showToast(`已自動更新至今日 (${realTodayStr})`, 'info');
+        }
+      }
+    }
+
+    // Listen for returning from mobile background / tab switch
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        syncWithRealClock(false);
+      }
+    });
+
+    // Check every 15 seconds for midnight crossing (00:00)
+    setInterval(() => {
+      syncWithRealClock(false);
+    }, 15000);
+
+    function jumpToToday() {
+      syncWithRealClock(true);
+      showToast('已返回今日', 'info');
+    }
+
+    /**
+     * ============================================================================
+     * 3. UI UTILITIES, TOAST & NAVIGATION
+     * ============================================================================
+     */
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bgClass = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : 'bg-paper-ink text-white';
+      el.className = `${bgClass} px-4 py-2.5 rounded-2xl shadow-lg text-xs font-medium flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-2`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+
+      requestAnimationFrame(() => {
+        el.classList.remove('opacity-0', 'translate-y-2');
+      });
+
+      setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function getCategoryById(id) {
+      return appData.categories.find(c => c.id === id) || appData.categories[0] || {
+        id: 'default', name: '一般', color: '#E2E8F0', text: '#334155', dot: '#64748B'
+      };
+    }
+
+    function getSignifierObj(key) {
+      return SIGNIFIERS.find(s => s.key === key) || SIGNIFIERS[0];
+    }
+
+    function formatDisplayDate(dateStr) {
+      const dt = parseDateStr(dateStr);
+      const weekdays = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+      const m = dt.getMonth() + 1;
+      const d = dt.getDate();
+      return `${m}月${d}日 (${weekdays[dt.getDay()]})`;
+    }
+
+    function switchTab(tab) {
+      uiState.activeTab = tab;
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isCurrent = btn.dataset.tab === tab;
+        btn.classList.toggle('text-paper-accent', isCurrent);
+        btn.classList.toggle('font-semibold', isCurrent);
+        btn.classList.toggle('text-paper-muted', !isCurrent);
+      });
+      renderApp();
+    }
+
+    function updateHeaderAndFloatingBtn() {
+      const titleEl = document.getElementById('header-title');
+      const subEl = document.getElementById('header-subtitle');
+      const todayBadge = document.getElementById('today-badge');
+      const floatBtn = document.getElementById('floating-today-btn');
+      const floatLabel = document.getElementById('floating-today-label');
+
+      let isCurrentPeriod = true;
+
+      if (uiState.activeTab === 'daily') {
+        isCurrentPeriod = uiState.selectedDate === realTodayStr;
+        titleEl.textContent = isCurrentPeriod ? '今日日程 Daily' : formatDisplayDate(uiState.selectedDate);
+        subEl.textContent = `${uiState.selectedDate} · 子彈筆記時間軸`;
+        floatLabel.textContent = '返今日';
+      } else if (uiState.activeTab === 'weekly') {
+        const currentWeekStart = getWeekStart(realTodayStr);
+        isCurrentPeriod = uiState.selectedWeekStart === currentWeekStart;
+        const weekEnd = addDays(uiState.selectedWeekStart, 6);
+        titleEl.textContent = isCurrentPeriod ? '本週總覽 Weekly' : '週時間表 Weekly';
+        subEl.textContent = `${uiState.selectedWeekStart.slice(5)} 至 ${weekEnd.slice(5)}`;
+        floatLabel.textContent = '返本週';
+      } else if (uiState.activeTab === 'monthly') {
+        const currentMonth = realTodayStr.slice(0, 7);
+        isCurrentPeriod = uiState.selectedMonth === currentMonth;
+        const [y, m] = uiState.selectedMonth.split('-');
+        titleEl.textContent = `${y}年${Number(m)}月 Monthly`;
+        subEl.textContent = isCurrentPeriod ? '本月概覽與習慣追蹤' : '月曆檢視';
+        floatLabel.textContent = '返本月';
+      } else if (uiState.activeTab === 'search') {
+        isCurrentPeriod = true;
+        titleEl.textContent = '全域搜尋 Search';
+        subEl.textContent = '關鍵字 · 分類 · 任務狀態篩選';
+      } else if (uiState.activeTab === 'settings') {
+        isCurrentPeriod = true;
+        titleEl.textContent = '自訂欄位與範本';
+        subEl.textContent = '分類 · 欄位 · 範本 · 備份';
+      }
+
+      todayBadge.classList.toggle('hidden', !isCurrentPeriod || uiState.activeTab === 'search' || uiState.activeTab === 'settings');
+      floatBtn.classList.toggle('hidden', isCurrentPeriod);
+    }
+
+    /**
+     * ============================================================================
+     * 4. CORE BUJO INTERACTIONS (SIGNIFIER CYCLE, STAR, MIGRATE, HABITS)
+     * ============================================================================
+     */
+    function cycleSignifier(entryId, event) {
+      if (event) event.stopPropagation();
+      const entry = appData.entries.find(e => e.id === entryId);
+      if (!entry) return;
+      const order = ['task', 'done', 'migrated', 'note'];
+      const nextIdx = (order.indexOf(entry.signifier) + 1) % order.length;
+      entry.signifier = order[nextIdx];
+      saveState();
+      renderApp();
+    }
+
+    function toggleStar(entryId, event) {
+      if (event) event.stopPropagation();
+      const entry = appData.entries.find(e => e.id === entryId);
+      if (!entry) return;
+      entry.starred = !entry.starred;
+      saveState();
+      renderApp();
+    }
+
+    // Migrate task to tomorrow: marks current as '>' and creates fresh '•' on next day
+    function migrateToTomorrow(entryId, event) {
+      if (event) event.stopPropagation();
+      const entry = appData.entries.find(e => e.id === entryId);
+      if (!entry) return;
+
+      const targetDate = addDays(entry.date, 1);
+      entry.signifier = 'migrated';
+
+      const cloned = {
+        ...JSON.parse(JSON.stringify(entry)),
+        id: 'ent-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        date: targetDate,
+        signifier: 'task'
+      };
+      appData.entries.push(cloned);
+      saveState();
+      renderApp();
+      showToast(`已順延至 ${formatDisplayDate(targetDate)}`, 'info');
+    }
+
+    // Batch migrate all incomplete yesterday tasks to today
+    function migrateAllYesterdayTasks() {
+      const yesterday = addDays(realTodayStr, -1);
+      const pending = appData.entries.filter(e => e.date === yesterday && e.signifier === 'task');
+      if (pending.length === 0) return;
+
+      pending.forEach(item => {
+        item.signifier = 'migrated';
+        appData.entries.push({
+          ...JSON.parse(JSON.stringify(item)),
+          id: 'ent-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          date: realTodayStr,
+          signifier: 'task'
+        });
+      });
+
+      saveState();
+      renderApp();
+      showToast(`已將 ${pending.length} 項未完成事項搬到今日`, 'info');
+    }
+
+    function toggleHabit(dateStr, habitId) {
+      if (!appData.habitLogs[dateStr]) {
+        appData.habitLogs[dateStr] = [];
+      }
+      const list = appData.habitLogs[dateStr];
+      const idx = list.indexOf(habitId);
+      if (idx >= 0) {
+        list.splice(idx, 1);
+      } else {
+        list.push(habitId);
+      }
+      saveState();
+      renderApp();
+    }
+
+    /**
+     * ============================================================================
+     * 5. VIEW RENDERERS: DAILY, WEEKLY, MONTHLY, SEARCH, SETTINGS
+     * ============================================================================
+     */
+    function renderApp() {
+      updateHeaderAndFloatingBtn();
+      const container = document.getElementById('app-content');
+
+      switch (uiState.activeTab) {
+        case 'daily':
+          container.innerHTML = renderDailyView();
+          break;
+        case 'weekly':
+          container.innerHTML = renderWeeklyView();
+          break;
+        case 'monthly':
+          container.innerHTML = renderMonthlyView();
+          break;
+        case 'search':
+          container.innerHTML = renderSearchView();
+          break;
+        case 'settings':
+          container.innerHTML = renderSettingsView();
+          break;
+      }
+    }
+
+    // Helper: Convert HH:MM to total minutes from 00:00
+    function timeToMinutes(t) {
+      const [h, m] = t.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    // ------------------- DAILY VIEW -------------------
+    function renderDailyView() {
+      const dateStr = uiState.selectedDate;
+      const isToday = dateStr === realTodayStr;
+      const dayEntries = appData.entries.filter(e => e.date === dateStr);
+      const timeBlocks = dayEntries.filter(e => e.type === 'block').sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+      const rapidLogs = dayEntries.filter(e => e.type === 'log').sort((a, b) => (b.starred ? 1 : 0) - (a.starred ? 1 : 0));
+
+      // Check yesterday's incomplete tasks if viewing Today
+      const yesterday = addDays(realTodayStr, -1);
+      const yesterdayPending = isToday
+        ? appData.entries.filter(e => e.date === yesterday && e.signifier === 'task')
+        : [];
+
+      const showYesterdayBanner = isToday && yesterdayPending.length > 0 && uiState.yesterdayBannerDismissedFor !== realTodayStr;
+
+      // Determine hour range (smart collapse 01:00 - 06:00 if no blocks exist there)
+      let startHour = 7;
+      let endHour = 24;
+      if (!appData.settings.collapseNightHours) {
+        startHour = 0;
+      } else {
+        timeBlocks.forEach(b => {
+          const sh = Math.floor(timeToMinutes(b.startTime) / 60);
+          if (sh < startHour) startHour = sh;
+        });
+      }
+
+      const hourHeight = 54; // px per hour on mobile grid
+      const totalHours = endHour - startHour;
+      const gridTotalHeight = totalHours * hourHeight;
+
+      // Build hour grid lines
+      let gridLinesHtml = '';
+      for (let h = startHour; h <= endHour; h++) {
+        const topPx = (h - startHour) * hourHeight;
+        const label = String(h === 24 ? 24 : h).padStart(2, '0') + ':00';
+        gridLinesHtml += `
+          <div class="absolute inset-x-0 flex items-start pointer-events-none" style="top: ${topPx}px;">
+            <span class="w-12 text-[11px] font-mono text-paper-muted -mt-2 pr-2 text-right select-none">${label}</span>
+            <div class="flex-1 border-t border-paper-border/80"></div>
+          </div>
+        `;
+        if (h < endHour) {
+          // Clickable empty slot for quick add at that hour
+          const slotTime = `${String(h).padStart(2, '0')}:00`;
+          gridLinesHtml += `
+            <div onclick="openEntryModal({ type: 'block', startTime: '${slotTime}' })"
+                 class="absolute left-12 right-0 hover:bg-emerald-50/50 active:bg-emerald-100/50 transition cursor-pointer"
+                 style="top: ${topPx}px; height: ${hourHeight}px;">
+            </div>
+          `;
+        }
+      }
+
+      // Build proportional time blocks (supports 15-min precision!)
+      let blocksHtml = '';
+      timeBlocks.forEach(block => {
+        const startMin = Math.max(startHour * 60, timeToMinutes(block.startTime));
+        const endMin = Math.min(endHour * 60, timeToMinutes(block.endTime));
+        if (endMin <= startMin) return;
+
+        const topPx = ((startMin - startHour * 60) / 60) * hourHeight;
+        const heightPx = Math.max(26, ((endMin - startMin) / 60) * hourHeight - 2);
+        const cat = getCategoryById(block.categoryId);
+        const sig = getSignifierObj(block.signifier);
+        const isDone = block.signifier === 'done';
+
+        // Custom field badges
+        const cfBadges = Object.entries(block.customValues || {})
+          .filter(([_, val]) => val && String(val).trim() !== '')
+          .map(([_, val]) => `<span class="px-1.5 py-0.5 rounded bg-white/70 text-[10px] font-medium truncate max-w-[110px]">${escapeHtml(val)}</span>`)
+          .join('');
+
+        blocksHtml += `
+          <div onclick="openEntryModal(null, '${block.id}')"
+               style="top: ${topPx + 1}px; height: ${heightPx}px; background-color: ${cat.color}; color: ${cat.text}; border-left: 3.5px solid ${cat.dot};"
+               class="absolute left-13 right-1 ml-12 rounded-xl px-2.5 py-1.5 shadow-sm flex flex-col justify-between overflow-hidden cursor-pointer active:scale-[0.99] transition">
+            <div class="flex items-start justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <button onclick="cycleSignifier('${block.id}', event)" class="w-5 h-5 rounded-md bg-white/80 hover:bg-white flex items-center justify-center font-mono font-bold text-xs shrink-0 shadow-2xs">
+                  ${sig.symbol}
+                </button>
+                <span class="text-xs font-semibold truncate ${isDone ? 'line-through opacity-60' : ''}">
+                  ${block.starred ? '★ ' : ''}${escapeHtml(block.title)}
+                </span>
+              </div>
+              <span class="text-[10px] font-mono opacity-80 shrink-0">${block.startTime}–${block.endTime}</span>
+            </div>
+            ${heightPx >= 46 ? `
+              <div class="flex items-center gap-1.5 overflow-hidden mt-0.5">
+                <span class="text-[10px] opacity-75 shrink-0">${escapeHtml(cat.name)}</span>
+                ${cfBadges}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      });
+
+      // Current time indicator line if viewing Today
+      let nowLineHtml = '';
+      if (isToday) {
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        if (nowMin >= startHour * 60 && nowMin <= endHour * 60) {
+          const topPx = ((nowMin - startHour * 60) / 60) * hourHeight;
+          nowLineHtml = `
+            <div class="absolute left-11 right-0 z-10 flex items-center pointer-events-none" style="top: ${topPx}px;">
+              <div class="w-2.5 h-2.5 rounded-full bg-rose-500 -ml-1 shadow-xs"></div>
+              <div class="flex-1 border-t-[1.5px] border-rose-500"></div>
+            </div>
+          `;
+        }
+      }
+
+      // Build Rapid Logging List
+      const logsHtml = rapidLogs.length === 0
+        ? `<div class="text-center py-5 text-xs text-paper-muted">未有當日任務或隨手記，撳「+ 任務」快速新增</div>`
+        : rapidLogs.map(item => {
+            const cat = getCategoryById(item.categoryId);
+            const sig = getSignifierObj(item.signifier);
+            const isDone = item.signifier === 'done';
+            const canMigrate = item.signifier === 'task' || item.signifier === 'migrated';
+
+            const cfTexts = Object.entries(item.customValues || {})
+              .filter(([_, val]) => val && String(val).trim() !== '')
+              .map(([_, val]) => `<span class="px-1.5 py-0.5 rounded-md bg-paper-bg border border-paper-border text-[10px] text-paper-muted">${escapeHtml(val)}</span>`)
+              .join('');
+
+            return `
+              <div onclick="openEntryModal(null, '${item.id}')" class="group flex items-start gap-2.5 p-2.5 rounded-xl bg-white border border-paper-border/80 hover:border-paper-accent/40 active:bg-paper-bg transition cursor-pointer">
+                <button onclick="cycleSignifier('${item.id}', event)" title="點擊切換狀態"
+                        class="w-7 h-7 rounded-lg border border-paper-border bg-paper-bg flex items-center justify-center font-mono font-bold text-sm text-paper-ink shrink-0 active:scale-90 transition">
+                  ${sig.symbol}
+                </button>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${cat.dot};"></span>
+                    <span class="text-sm font-medium text-paper-ink ${isDone ? 'line-through text-paper-muted' : ''}">
+                      ${escapeHtml(item.title)}
+                    </span>
+                  </div>
+                  ${item.notes ? `<p class="text-xs text-paper-muted mt-0.5 line-clamp-2">${escapeHtml(item.notes)}</p>` : ''}
+                  <div class="flex items-center gap-1.5 flex-wrap mt-1">
+                    <span class="text-[10px] font-medium px-1.5 py-0.5 rounded" style="background-color: ${cat.color}; color: ${cat.text};">${escapeHtml(cat.name)}</span>
+                    ${cfTexts}
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${canMigrate ? `
+                    <button onclick="migrateToTomorrow('${item.id}', event)" title="順延去聽日"
+                            class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold active:scale-95">
+                      → 聽日
+                    </button>
+                  ` : ''}
+                  <button onclick="toggleStar('${item.id}', event)" title="重點標記"
+                          class="w-7 h-7 rounded-lg flex items-center justify-center text-sm ${item.starred ? 'text-amber-500' : 'text-gray-300'}">
+                    ★
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      return `
+        <!-- Date Navigation Strip -->
+        <div class="flex items-center justify-between bg-white rounded-2xl border border-paper-border p-2 mb-3 shadow-2xs">
+          <button onclick="changeDailyDate(-1)" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-paper-bg active:scale-95 text-paper-ink">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <div class="flex items-center gap-2">
+            <input type="date" value="${dateStr}" onchange="jumpToSpecificDate(this.value)"
+                   class="text-sm font-semibold text-paper-ink bg-transparent focus:outline-none cursor-pointer" />
+            <button onclick="openApplyTemplateModal('day', '${dateStr}')" class="px-2.5 py-1 rounded-lg bg-paper-accentLight text-paper-accent text-[11px] font-semibold active:scale-95">
+              套用範本
+            </button>
+          </div>
+          <button onclick="changeDailyDate(1)" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-paper-bg active:scale-95 text-paper-ink">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <!-- Yesterday Incomplete Tasks Notification Banner -->
+        ${showYesterdayBanner ? `
+          <div class="mb-3 p-3 rounded-2xl bg-amber-50/90 border border-amber-200 flex items-center justify-between gap-2">
+            <div class="text-xs text-amber-900">
+              <span class="font-bold">尋日仲有 ${yesterdayPending.length} 項未完成 (•)</span>
+              <p class="text-[11px] text-amber-700 mt-0.5">要唔要一鍵順延過嚟今日繼續跟進？</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="migrateAllYesterdayTasks()" class="px-2.5 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-semibold shadow-2xs active:scale-95">
+                搬去今日
+              </button>
+              <button onclick="dismissYesterdayBanner()" class="p-1.5 rounded-xl text-amber-700 hover:bg-amber-100">
+                ✕
+              </button>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- BuJo Rapid Logging Section (Tasks, Priorities & Notes) -->
+        <section class="mb-4 bg-white/95 rounded-2xl border border-paper-border p-3.5 shadow-2xs">
+          <div class="flex items-center justify-between mb-2.5">
+            <div class="flex items-center gap-2">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-paper-ink">BuJo 任務與筆記 Rapid Log</h2>
+              <span class="text-[10px] text-paper-muted font-mono">點符號切換 • × > —</span>
+            </div>
+            <button onclick="openEntryModal({ type: 'log' })" class="px-2.5 py-1 rounded-lg bg-paper-bg border border-paper-border text-xs font-semibold text-paper-ink active:scale-95">
+              + 任務/筆記
+            </button>
+          </div>
+          <div class="space-y-2">
+            ${logsHtml}
+          </div>
+        </section>
+
+        <!-- Time Axis Section (1-Hour Grid with 15-Minute Precision Blocks) -->
+        <section class="bg-white/95 rounded-2xl border border-paper-border p-3.5 shadow-2xs">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-paper-ink">時間軸 Time Blocking</h2>
+              <p class="text-[11px] text-paper-muted">撳空檔可快速新增 · 支援 15 分鐘刻度</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="saveCurrentDayAsTemplate('${dateStr}')" class="px-2.5 py-1 rounded-lg bg-paper-bg border border-paper-border text-[11px] font-medium text-paper-muted hover:text-paper-ink">
+                存為範本
+              </button>
+              <button onclick="copyCurrentViewAsMarkdown()" class="px-2.5 py-1 rounded-lg bg-paper-bg border border-paper-border text-[11px] font-medium text-paper-muted hover:text-paper-ink">
+                複製 MD
+              </button>
+            </div>
+          </div>
+
+          <div class="relative select-none" style="height: ${gridTotalHeight + 12}px;">
+            ${gridLinesHtml}
+            ${nowLineHtml}
+            ${blocksHtml}
+          </div>
+        </section>
+      `;
+    }
+
+    function changeDailyDate(delta) {
+      uiState.selectedDate = addDays(uiState.selectedDate, delta);
+      uiState.selectedWeekStart = getWeekStart(uiState.selectedDate);
+      uiState.selectedMonth = uiState.selectedDate.slice(0, 7);
+      renderApp();
+    }
+
+    function jumpToSpecificDate(val) {
+      if (!val) return;
+      uiState.selectedDate = val;
+      uiState.selectedWeekStart = getWeekStart(val);
+      uiState.selectedMonth = val.slice(0, 7);
+      renderApp();
+    }
+
+    function dismissYesterdayBanner() {
+      uiState.yesterdayBannerDismissedFor = realTodayStr;
+      renderApp();
+    }
+
+    // ------------------- WEEKLY VIEW -------------------
+    function renderWeeklyView() {
+      const weekStart = uiState.selectedWeekStart;
+      const days = [];
+      const dayLabels = ['Mon 週一', 'Tue 週二', 'Wed 週三', 'Thu 週四', 'Fri 週五', 'Sat 週六', 'Sun 週日'];
+      for (let i = 0; i < 7; i++) {
+        days.push(addDays(weekStart, i));
+      }
+
+      // 7-day cards stacked cleanly for mobile thumb scrolling, plus habit tracker at bottom
+      const dayCardsHtml = days.map((dStr, idx) => {
+        const isToday = dStr === realTodayStr;
+        const entries = appData.entries.filter(e => e.date === dStr);
+        const blocks = entries.filter(e => e.type === 'block').sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+        const logs = entries.filter(e => e.type === 'log');
+
+        const itemsHtml = entries.length === 0
+          ? `<span class="text-[11px] text-paper-muted/70 italic">空檔 / 自由安排</span>`
+          : [
+              ...blocks.map(b => {
+                const cat = getCategoryById(b.categoryId);
+                const sig = getSignifierObj(b.signifier);
+                return `
+                  <div onclick="openEntryModal(null, '${b.id}')" style="background-color: ${cat.color}; color: ${cat.text};"
+                       class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs cursor-pointer">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <button onclick="cycleSignifier('${b.id}', event)" class="font-mono font-bold w-4 text-center">${sig.symbol}</button>
+                      <span class="font-medium truncate ${b.signifier === 'done' ? 'line-through opacity-60' : ''}">${b.starred ? '★ ' : ''}${escapeHtml(b.title)}</span>
+                    </div>
+                    <span class="font-mono text-[10px] opacity-80 shrink-0">${b.startTime}–${b.endTime}</span>
+                  </div>
+                `;
+              }),
+              ...logs.map(l => {
+                const cat = getCategoryById(l.categoryId);
+                const sig = getSignifierObj(l.signifier);
+                return `
+                  <div onclick="openEntryModal(null, '${l.id}')" class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-paper-bg text-xs cursor-pointer">
+                    <button onclick="cycleSignifier('${l.id}', event)" class="font-mono font-bold w-4 text-center text-paper-ink">${sig.symbol}</button>
+                    <span class="w-2 h-2 rounded-full shrink-0" style="background-color: ${cat.dot};"></span>
+                    <span class="truncate text-paper-ink ${l.signifier === 'done' ? 'line-through text-paper-muted' : ''}">${l.starred ? '★ ' : ''}${escapeHtml(l.title)}</span>
+                  </div>
+                `;
+              })
+            ].join('');
+
+        return `
+          <div class="bg-white rounded-2xl border ${isToday ? 'border-paper-accent ring-2 ring-paper-accent/15' : 'border-paper-border'} p-3 shadow-2xs">
+            <div class="flex items-center justify-between mb-2">
+              <div onclick="openDayFromOverview('${dStr}')" class="flex items-center gap-2 cursor-pointer">
+                <span class="text-xs font-bold ${isToday ? 'text-paper-accent' : 'text-paper-ink'}">${dayLabels[idx]}</span>
+                <span class="text-xs font-mono text-paper-muted">${dStr.slice(5)}</span>
+                ${isToday ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">今日</span>` : ''}
+              </div>
+              <button onclick="openEntryModal({ date: '${dStr}', type: 'block' })" class="w-6 h-6 rounded-lg bg-paper-bg text-paper-ink flex items-center justify-center text-xs font-bold active:scale-90">
+                +
+              </button>
+            </div>
+            <div class="space-y-1.5">
+              ${itemsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Habit Tracker Strip for the Week
+      const habitRowsHtml = appData.habits.map(habit => {
+        const dotsHtml = days.map(dStr => {
+          const checked = (appData.habitLogs[dStr] || []).includes(habit.id);
+          return `
+            <button onclick="toggleHabit('${dStr}', '${habit.id}')"
+                    class="w-7 h-7 rounded-full flex items-center justify-center font-mono text-sm transition active:scale-90 ${checked ? 'bg-paper-accent text-white font-bold shadow-2xs' : 'bg-paper-bg text-paper-muted border border-paper-border'}">
+              ${checked ? '●' : '○'}
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="flex items-center justify-between py-1.5 border-b border-paper-border/60 last:border-none">
+            <span class="text-xs font-medium text-paper-ink truncate pr-2">${escapeHtml(habit.name)}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${dotsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <!-- Week Navigation Bar -->
+        <div class="flex items-center justify-between bg-white rounded-2xl border border-paper-border p-2 mb-3 shadow-2xs">
+          <button onclick="changeWeek(-7)" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-paper-bg active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono font-semibold text-paper-ink">${weekStart} ~ ${addDays(weekStart, 6).slice(5)}</span>
+            <button onclick="openApplyTemplateModal('week', '${weekStart}')" class="px-2.5 py-1 rounded-lg bg-paper-accentLight text-paper-accent text-[11px] font-semibold">
+              套用週範本
+            </button>
+            <button onclick="saveCurrentWeekAsTemplate('${weekStart}')" class="px-2 py-1 rounded-lg bg-paper-bg border border-paper-border text-[11px] font-medium text-paper-muted">
+              存週範本
+            </button>
+          </div>
+          <button onclick="changeWeek(7)" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-paper-bg active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <!-- Habit Tracker Card -->
+        <section class="bg-white rounded-2xl border border-paper-border p-3.5 mb-3 shadow-2xs">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-paper-ink">Habit Tracker 習慣打卡</h2>
+            <div class="flex items-center gap-1.5 text-[10px] font-mono text-paper-muted pr-1">
+              <span>一</span><span class="w-5 text-center">二</span><span class="w-5 text-center">三</span><span class="w-5 text-center">四</span><span class="w-5 text-center">五</span><span class="w-5 text-center">六</span><span class="w-5 text-center">日</span>
+            </div>
+          </div>
+          ${appData.habits.length > 0 ? habitRowsHtml : `<p class="text-xs text-paper-muted">可於「設定」新增習慣追蹤項目</p>`}
+        </section>
+
+        <!-- 7-Day Cards -->
+        <div class="space-y-2.5">
+          ${dayCardsHtml}
+        </div>
+      `;
+    }
+
+    function changeWeek(deltaDays) {
+      uiState.selectedWeekStart = addDays(uiState.selectedWeekStart, deltaDays);
+      uiState.selectedDate = uiState.selectedWeekStart;
+      uiState.selectedMonth = uiState.selectedWeekStart.slice(0, 7);
+      renderApp();
+    }
+
+    function openDayFromOverview(dateStr) {
+      uiState.selectedDate = dateStr;
+      uiState.selectedWeekStart = getWeekStart(dateStr);
+      uiState.selectedMonth = dateStr.slice(0, 7);
+      switchTab('daily');
+    }
+
+    // ------------------- MONTHLY VIEW -------------------
+    function renderMonthlyView() {
+      const [yearStr, monthStr] = uiState.selectedMonth.split('-');
+      const year = Number(yearStr);
+      const month = Number(monthStr); // 1-12
+      const firstDayObj = new Date(year, month - 1, 1);
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const mode = appData.settings.monthlyMode; // 'grid' or 'vertical'
+
+      let contentHtml = '';
+
+      if (mode === 'grid') {
+        // Traditional Calendar Grid (Monday first)
+        const startWeekday = (firstDayObj.getDay() + 6) % 7; // 0=Mon ... 6=Sun
+        const headers = ['一', '二', '三', '四', '五', '六', '日']
+          .map(d => `<div class="text-center text-[11px] font-bold text-paper-muted py-1">${d}</div>`).join('');
+
+        let cellsHtml = '';
+        for (let i = 0; i < startWeekday; i++) {
+          cellsHtml += `<div class="min-h-[68px] rounded-xl bg-paper-bg/50"></div>`;
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dStr = `${yearStr}-${monthStr}-${String(d).padStart(2, '0')}`;
+          const isToday = dStr === realTodayStr;
+          const entries = appData.entries.filter(e => e.date === dStr);
+          const dotsHtml = entries.slice(0, 4).map(e => {
+            const cat = getCategoryById(e.categoryId);
+            return `<div class="text-[9px] leading-tight px-1 py-0.5 rounded truncate font-medium" style="background-color:${cat.color}; color:${cat.text};">${escapeHtml(e.title)}</div>`;
+          }).join('');
+          const extraCount = entries.length > 4 ? `<div class="text-[9px] text-paper-muted font-mono">+${entries.length - 4}</div>` : '';
+
+          cellsHtml += `
+            <div onclick="openDayFromOverview('${dStr}')"
+                 class="min-h-[68px] p-1 rounded-xl border ${isToday ? 'border-paper-accent bg-emerald-50/40 ring-1 ring-paper-accent/30' : 'border-paper-border/70 bg-white'} flex flex-col gap-0.5 cursor-pointer active:scale-95 transition overflow-hidden">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-mono font-bold ${isToday ? 'text-paper-accent' : 'text-paper-ink'}">${d}</span>
+                ${isToday ? `<span class="w-1.5 h-1.5 rounded-full bg-paper-accent"></span>` : ''}
+              </div>
+              <div class="space-y-0.5 overflow-hidden">
+                ${dotsHtml}
+                ${extraCount}
+              </div>
+            </div>
+          `;
+        }
+
+        contentHtml = `
+          <div class="bg-white rounded-2xl border border-paper-border p-2.5 shadow-2xs">
+            <div class="grid grid-cols-7 gap-1 mb-1">${headers}</div>
+            <div class="grid grid-cols-7 gap-1">${cellsHtml}</div>
+          </div>
+        `;
+      } else {
+        // BuJo Vertical Monthly Log (1-31 list + habit dots)
+        const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+        let rowsHtml = '';
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dStr = `${yearStr}-${monthStr}-${String(d).padStart(2, '0')}`;
+          const dt = parseDateStr(dStr);
+          const wDay = weekdays[dt.getDay()];
+          const isWeekend = dt.getDay() === 0 || dt.getDay() === 6;
+          const isToday = dStr === realTodayStr;
+          const entries = appData.entries.filter(e => e.date === dStr);
+
+          const tagsHtml = entries.map(e => {
+            const cat = getCategoryById(e.categoryId);
+            return `<span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium mr-1" style="background-color:${cat.color}; color:${cat.text};">${escapeHtml(e.title)}</span>`;
+          }).join('');
+
+          const habitDots = appData.habits.map(h => {
+            const checked = (appData.habitLogs[dStr] || []).includes(h.id);
+            return `<button onclick="toggleHabit('${dStr}', '${h.id}')" class="w-5 h-5 rounded-full text-[10px] font-mono ${checked ? 'bg-paper-accent text-white' : 'bg-paper-bg text-paper-muted'}">${checked ? '●' : '○'}</button>`;
+          }).join('');
+
+          rowsHtml += `
+            <div class="flex items-center justify-between py-1.5 px-2 border-b border-paper-border/60 ${isToday ? 'bg-emerald-50/70' : isWeekend ? 'bg-paper-bg/60' : 'bg-white'}">
+              <div onclick="openDayFromOverview('${dStr}')" class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+                <span class="w-9 font-mono text-xs font-bold shrink-0 ${isToday ? 'text-paper-accent' : isWeekend ? 'text-rose-600' : 'text-paper-ink'}">
+                  ${String(d).padStart(2, '0')} ${wDay}
+                </span>
+                <div class="truncate text-xs">
+                  ${tagsHtml || '<span class="text-paper-muted/40 text-[10px]">—</span>'}
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0 ml-2">
+                ${habitDots}
+              </div>
+            </div>
+          `;
+        }
+
+        contentHtml = `
+          <div class="bg-white rounded-2xl border border-paper-border overflow-hidden shadow-2xs">
+            <div class="px-3 py-2 bg-paper-bg border-b border-paper-border flex items-center justify-between text-[10px] font-semibold text-paper-muted">
+              <span>日期與重點日程</span>
+              <span>習慣打卡 (${appData.habits.map(h => h.name.slice(0, 2)).join(' / ')})</span>
+            </div>
+            <div class="divide-y divide-paper-border/40">
+              ${rowsHtml}
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <!-- Month Switcher & Mode Toggle -->
+        <div class="flex items-center justify-between bg-white rounded-2xl border border-paper-border p-2 mb-3 shadow-2xs">
+          <button onclick="changeMonth(-1)" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-paper-bg active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-paper-ink">${year}年 ${month}月</span>
+            <button onclick="toggleMonthlyMode()" class="px-2.5 py-1 rounded-lg bg-paper-accentLight text-paper-accent text-[11px] font-semibold">
+              ${mode === 'grid' ? '切換垂直 BuJo 頁' : '切換傳統月曆格'}
+            </button>
+          </div>
+          <button onclick="changeMonth(1)" class="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-paper-bg active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        ${contentHtml}
+      `;
+    }
+
+    function changeMonth(delta) {
+      const [y, m] = uiState.selectedMonth.split('-').map(Number);
+      const dt = new Date(y, m - 1 + delta, 1);
+      uiState.selectedMonth = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      renderApp();
+    }
+
+    function toggleMonthlyMode() {
+      appData.settings.monthlyMode = appData.settings.monthlyMode === 'grid' ? 'vertical' : 'grid';
+      saveState();
+      renderApp();
+    }
+
+    // ------------------- SEARCH VIEW -------------------
+    function renderSearchView() {
+      const q = uiState.searchQuery.trim().toLowerCase();
+      const catFilter = uiState.searchCategory;
+      const sigFilter = uiState.searchSignifier;
+      const rangeFilter = uiState.searchRange;
+
+      const currentWeekStart = getWeekStart(realTodayStr);
+      const currentWeekEnd = addDays(currentWeekStart, 6);
+      const currentMonth = realTodayStr.slice(0, 7);
+
+      const results = appData.entries.filter(item => {
+        if (catFilter !== 'all' && item.categoryId !== catFilter) return false;
+        if (sigFilter === 'starred' && !item.starred) return false;
+        if (sigFilter !== 'all' && sigFilter !== 'starred' && item.signifier !== sigFilter) return false;
+
+        if (rangeFilter === 'week') {
+          if (item.date < currentWeekStart || item.date > currentWeekEnd) return false;
+        } else if (rangeFilter === 'month') {
+          if (!item.date.startsWith(currentMonth)) return false;
+        }
+
+        if (!q) return true;
+        const customStr = Object.values(item.customValues || {}).join(' ').toLowerCase();
+        return (
+          item.title.toLowerCase().includes(q) ||
+          (item.notes && item.notes.toLowerCase().includes(q)) ||
+          customStr.includes(q) ||
+          item.date.includes(q)
+        );
+      }).sort((a, b) => b.date.localeCompare(a.date));
+
+      const catChips = [
+        `<button onclick="setSearchFilter('searchCategory', 'all')" class="px-2.5 py-1 rounded-full text-xs font-medium shrink-0 ${catFilter === 'all' ? 'bg-paper-ink text-white' : 'bg-white border border-paper-border text-paper-muted'}">全部分類</button>`,
+        ...appData.categories.map(c => `
+          <button onclick="setSearchFilter('searchCategory', '${c.id}')" class="px-2.5 py-1 rounded-full text-xs font-medium shrink-0 ${catFilter === c.id ? 'bg-paper-ink text-white' : 'bg-white border border-paper-border text-paper-ink'}">
+            ${escapeHtml(c.name)}
+          </button>
+        `)
+      ].join('');
+
+      const sigChips = [
+        { k: 'all', label: '全部狀態' },
+        { k: 'task', label: '• 未完成' },
+        { k: 'migrated', label: '> 已順延' },
+        { k: 'starred', label: '★ 重點' },
+        { k: 'done', label: '× 已完成' }
+      ].map(s => `
+        <button onclick="setSearchFilter('searchSignifier', '${s.k}')" class="px-2.5 py-1 rounded-full text-xs font-medium shrink-0 ${sigFilter === s.k ? 'bg-paper-accent text-white' : 'bg-white border border-paper-border text-paper-muted'}">
+          ${s.label}
+        </button>
+      `).join('');
+
+      const rangeChips = [
+        { k: 'all', label: '全部時間' },
+        { k: 'week', label: '本週' },
+        { k: 'month', label: '本月' }
+      ].map(r => `
+        <button onclick="setSearchFilter('searchRange', '${r.k}')" class="px-2.5 py-1 rounded-full text-xs font-medium shrink-0 ${rangeFilter === r.k ? 'bg-paper-ink text-white' : 'bg-white border border-paper-border text-paper-muted'}">
+          ${r.label}
+        </button>
+      `).join('');
+
+      const resultsHtml = results.length === 0
+        ? `<div class="text-center py-10 text-xs text-paper-muted bg-white rounded-2xl border border-paper-border">搵唔到符合條件嘅紀錄</div>`
+        : results.map(item => {
+            const cat = getCategoryById(item.categoryId);
+            const sig = getSignifierObj(item.signifier);
+            return `
+              <div onclick="openDayFromOverview('${item.date}')" class="bg-white rounded-2xl border border-paper-border p-3 shadow-2xs flex items-start justify-between gap-2 cursor-pointer active:scale-[0.99] transition">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 text-[11px] font-mono text-paper-muted mb-1">
+                    <span>${item.date}</span>
+                    ${item.type === 'block' ? `<span>· ${item.startTime}–${item.endTime}</span>` : ''}
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-mono font-bold text-sm">${sig.symbol}</span>
+                    <span class="text-sm font-semibold text-paper-ink truncate ${item.signifier === 'done' ? 'line-through opacity-60' : ''}">
+                      ${item.starred ? '★ ' : ''}${escapeHtml(item.title)}
+                    </span>
+                  </div>
+                  ${item.notes ? `<p class="text-xs text-paper-muted mt-0.5 truncate">${escapeHtml(item.notes)}</p>` : ''}
+                </div>
+                <span class="px-2 py-0.5 rounded-lg text-[10px] font-semibold shrink-0" style="background-color:${cat.color}; color:${cat.text};">
+                  ${escapeHtml(cat.name)}
+                </span>
+              </div>
+            `;
+          }).join('');
+
+      return `
+        <div class="space-y-3">
+          <!-- Search Input -->
+          <div class="relative">
+            <input type="text" id="search-input" value="${escapeHtml(uiState.searchQuery)}" oninput="onSearchInput(this.value)"
+                   placeholder="搜尋標題、備註、地點、專案標籤..."
+                   class="w-full pl-10 pr-9 py-3 rounded-2xl bg-white border border-paper-border text-sm focus:outline-none focus:border-paper-accent shadow-2xs" />
+            <svg class="w-4 h-4 text-paper-muted absolute left-3.5 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            ${uiState.searchQuery ? `<button onclick="onSearchInput('')" class="absolute right-3 top-3 text-xs text-paper-muted px-1.5 py-0.5">✕</button>` : ''}
+          </div>
+
+          <!-- Filter Chips -->
+          <div class="space-y-2">
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">${sigChips}</div>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">${catChips}</div>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">${rangeChips}</div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs text-paper-muted px-1">
+            <span>共找到 ${results.length} 項紀錄（點擊跳轉該日）</span>
+          </div>
+
+          <div class="space-y-2">
+            ${resultsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    function onSearchInput(val) {
+      uiState.searchQuery = val;
+      renderApp();
+      const input = document.getElementById('search-input');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(val.length, val.length);
+      }
+    }
+
+    function setSearchFilter(key, val) {
+      uiState[key] = val;
+      renderApp();
+    }
+
+    // ------------------- SETTINGS & TEMPLATES VIEW -------------------
+    function renderSettingsView() {
+      const pastelSwatches = [
+        { color: '#E2E8F0', text: '#334155', dot: '#64748B' },
+        { color: '#FEF3C7', text: '#78350F', dot: '#D97706' },
+        { color: '#D1FAE5', text: '#065F46', dot: '#059669' },
+        { color: '#FFE4E6', text: '#881337', dot: '#E11D48' },
+        { color: '#E0E7FF', text: '#3730A3', dot: '#4F46E5' },
+        { color: '#F3E8FF', text: '#581C87', dot: '#9333EA' },
+        { color: '#FFEDD5', text: '#7C2D12', dot: '#EA580C' }
+      ];
+
+      const catListHtml = appData.categories.map(cat => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-paper-bg border border-paper-border/70">
+          <div class="flex items-center gap-2">
+            <span class="w-4 h-4 rounded-full shrink-0" style="background-color:${cat.dot};"></span>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-md" style="background-color:${cat.color}; color:${cat.text};">${escapeHtml(cat.name)}</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="openEditCategoryModal('${cat.id}')" class="px-2 py-1 rounded-lg bg-white border border-paper-border text-[11px] font-medium">修改</button>
+            ${appData.categories.length > 1 ? `<button onclick="deleteCategory('${cat.id}')" class="px-2 py-1 rounded-lg text-rose-600 text-[11px]">刪除</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+
+      const cfListHtml = appData.customFields.map(cf => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-paper-bg border border-paper-border/70">
+          <div>
+            <span class="text-xs font-semibold text-paper-ink">${escapeHtml(cf.name)}</span>
+            <span class="text-[10px] text-paper-muted ml-1.5">(${cf.type === 'select' ? '選單: ' + (cf.options || []).join('/') : '自由文字'})</span>
+          </div>
+          <button onclick="deleteCustomField('${cf.id}')" class="px-2 py-1 rounded-lg text-rose-600 text-[11px]">移除</button>
+        </div>
+      `).join('');
+
+      const habitListHtml = appData.habits.map(h => `
+        <div class="flex items-center justify-between p-2 rounded-xl bg-paper-bg border border-paper-border/70">
+          <span class="text-xs font-medium text-paper-ink">● ${escapeHtml(h.name)}</span>
+          <button onclick="deleteHabit('${h.id}')" class="px-2 py-0.5 text-rose-600 text-[11px]">移除</button>
+        </div>
+      `).join('');
+
+      const tplListHtml = appData.templates.length === 0
+        ? `<p class="text-xs text-paper-muted">暫無已儲存範本，可於 Daily 或 Weekly 頁面將日程存為範本。</p>`
+        : appData.templates.map(tpl => `
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-paper-bg border border-paper-border/70">
+              <div>
+                <div class="text-xs font-bold text-paper-ink">${escapeHtml(tpl.name)}</div>
+                <div class="text-[10px] text-paper-muted">${tpl.scope === 'week' ? '整週範本' : '單日範本'} · ${tpl.items.length} 個項目</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button onclick="openApplyTemplateModal('${tpl.scope}', '${tpl.scope === 'week' ? uiState.selectedWeekStart : uiState.selectedDate}', '${tpl.id}')"
+                        class="px-2.5 py-1 rounded-lg bg-paper-accent text-white text-[11px] font-semibold">
+                  套用
+                </button>
+                <button onclick="deleteTemplate('${tpl.id}')" class="px-2 py-1 text-rose-600 text-[11px]">刪除</button>
+              </div>
+            </div>
+          `).join('');
+
+      return `
+        <div class="space-y-4">
+          <!-- Display Preferences -->
+          <section class="bg-white rounded-2xl border border-paper-border p-4 shadow-2xs">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-paper-ink mb-3">時間軸顯示設定</h2>
+            <label class="flex items-center justify-between cursor-pointer">
+              <div>
+                <div class="text-sm font-medium text-paper-ink">自動收合深夜空檔 (01:00–06:00)</div>
+                <div class="text-xs text-paper-muted">保持手機時間軸精簡，如深夜有排程會自動展開</div>
+              </div>
+              <input type="checkbox" ${appData.settings.collapseNightHours ? 'checked' : ''} onchange="toggleCollapseNight(this.checked)"
+                     class="w-5 h-5 accent-emerald-700 rounded cursor-pointer" />
+            </label>
+          </section>
+
+          <!-- Templates Manager -->
+          <section class="bg-white rounded-2xl border border-paper-border p-4 shadow-2xs">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-paper-ink">日程範本 Templates</h2>
+              <button onclick="saveCurrentDayAsTemplate(uiState.selectedDate)" class="px-2.5 py-1 rounded-lg bg-paper-accentLight text-paper-accent text-xs font-semibold">
+                + 存今日為範本
+              </button>
+            </div>
+            <div class="space-y-2">${tplListHtml}</div>
+          </section>
+
+          <!-- Categories CRUD -->
+          <section class="bg-white rounded-2xl border border-paper-border p-4 shadow-2xs">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-paper-ink">分類標籤與顏色 Categories</h2>
+              <button onclick="openEditCategoryModal(null)" class="px-2.5 py-1 rounded-lg bg-paper-ink text-white text-xs font-semibold">
+                + 新增分類
+              </button>
+            </div>
+            <div class="space-y-2">${catListHtml}</div>
+          </section>
+
+          <!-- Custom Fields CRUD -->
+          <section class="bg-white rounded-2xl border border-paper-border p-4 shadow-2xs">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h2 class="text-xs font-bold uppercase tracking-wider text-paper-ink">自訂項目欄位 Custom Fields</h2>
+                <p class="text-[11px] text-paper-muted">新增行程或任務時可填寫嘅專屬欄位</p>
+              </div>
+              <button onclick="openAddCustomFieldModal()" class="px-2.5 py-1 rounded-lg bg-paper-ink text-white text-xs font-semibold">
+                + 新增欄位
+              </button>
+            </div>
+            <div class="space-y-2">${cfListHtml}</div>
+          </section>
+
+          <!-- Habit Tracker Items -->
+          <section class="bg-white rounded-2xl border border-paper-border p-4 shadow-2xs">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-paper-ink">習慣追蹤項目 Habits</h2>
+              <button onclick="openAddHabitModal()" class="px-2.5 py-1 rounded-lg bg-paper-ink text-white text-xs font-semibold">
+                + 新增習慣
+              </button>
+            </div>
+            <div class="space-y-2">${habitListHtml}</div>
+          </section>
+
+          <!-- Data Backup & Portability -->
+          <section class="bg-white rounded-2xl border border-paper-border p-4 shadow-2xs">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-paper-ink mb-2">數據備份與匯出</h2>
+            <p class="text-xs text-paper-muted mb-3">所有資料預設儲存在本機瀏覽器。建議定期匯出 JSON 備份。</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button onclick="exportJsonBackup()" class="py-2.5 px-3 rounded-xl bg-paper-bg border border-paper-border text-xs font-semibold text-paper-ink">
+                下載 JSON 備份
+              </button>
+              <label class="py-2.5 px-3 rounded-xl bg-paper-bg border border-paper-border text-xs font-semibold text-paper-ink text-center cursor-pointer">
+                匯入 JSON 還原
+                <input type="file" accept=".json" onchange="importJsonBackup(event)" class="hidden" />
+              </label>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    function toggleCollapseNight(val) {
+      appData.settings.collapseNightHours = val;
+      saveState();
+      showToast('已更新顯示設定');
+    }
+
+    /**
+     * ============================================================================
+     * 6. BOTTOM SHEET MODALS (ADD/EDIT ENTRY, CATEGORIES, CUSTOM FIELDS, TEMPLATES)
+     * ============================================================================
+     */
+    function openModal(html) {
+      const root = document.getElementById('modal-root');
+      const sheet = document.getElementById('modal-sheet');
+      sheet.innerHTML = html;
+      root.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-root').classList.add('hidden');
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === 'modal-root') {
+        closeModal();
+      }
+    }
+
+    // Generate 15-minute time options (00:00 to 23:45)
+    function buildTimeOptionsHtml(selectedTime, include24 = false) {
+      let opts = '';
+      for (let h = 0; h < 24; h++) {
+        for (let m = 0; m < 60; m += 15) {
+          const val = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+          opts += `<option value="${val}" ${val === selectedTime ? 'selected' : ''}>${val}</option>`;
+        }
+      }
+      if (include24) {
+        opts += `<option value="24:00" ${selectedTime === '24:00' ? 'selected' : ''}>24:00</option>`;
+      }
+      return opts;
+    }
+
+    function addMinutesToTimeStr(timeStr, minsToAdd) {
+      let total = timeToMinutes(timeStr) + minsToAdd;
+      if (total > 24 * 60) total = 24 * 60;
+      const h = Math.floor(total / 60);
+      const m = total % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    // Add / Edit Time Block or BuJo Log Entry Modal
+    function openEntryModal(defaults = null, editId = null) {
+      const existing = editId ? appData.entries.find(e => e.id === editId) : null;
+      const dateVal = existing?.date || defaults?.date || uiState.selectedDate;
+      const typeVal = existing?.type || defaults?.type || 'block';
+      const startVal = existing?.startTime || defaults?.startTime || '20:00';
+      const endVal = existing?.endTime || (defaults?.startTime ? addMinutesToTimeStr(defaults.startTime, 60) : '21:00');
+      const titleVal = existing?.title || '';
+      const catVal = existing?.categoryId || appData.categories[0]?.id;
+      const sigVal = existing?.signifier || 'task';
+      const starredVal = existing?.starred || false;
+      const notesVal = existing?.notes || '';
+      const customVals = existing?.customValues || {};
+
+      const catOptions = appData.categories.map(c => `
+        <option value="${c.id}" ${c.id === catVal ? 'selected' : ''}>${escapeHtml(c.name)}</option>
+      `).join('');
+
+      const sigButtons = SIGNIFIERS.map(s => `
+        <label class="cursor-pointer">
+          <input type="radio" name="entry-sig" value="${s.key}" ${s.key === sigVal ? 'checked' : ''} class="peer hidden" />
+          <div class="px-3 py-2 rounded-xl border border-paper-border peer-checked:border-paper-accent peer-checked:bg-paper-accentLight text-center transition">
+            <div class="font-mono font-bold text-sm">${s.symbol}</div>
+            <div class="text-[10px] text-paper-muted">${s.label.split(' ')[0]}</div>
+          </div>
+        </label>
+      `).join('');
+
+      const customFieldsHtml = appData.customFields.map(cf => {
+        const curVal = customVals[cf.id] || '';
+        if (cf.type === 'select' && cf.options?.length) {
+          const opts = ['<option value="">— 未設定 —</option>', ...cf.options.map(o => `<option value="${escapeHtml(o)}" ${o === curVal ? 'selected' : ''}>${escapeHtml(o)}</option>`)].join('');
+          return `
+            <div>
+              <label class="block text-xs font-semibold text-paper-muted mb-1">${escapeHtml(cf.name)}</label>
+              <select data-cf-id="${cf.id}" class="entry-cf-input w-full px-3 py-2 rounded-xl bg-paper-bg border border-paper-border text-sm">
+                ${opts}
+              </select>
+            </div>
+          `;
+        }
+        return `
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1">${escapeHtml(cf.name)}</label>
+            <input type="text" data-cf-id="${cf.id}" value="${escapeHtml(curVal)}" placeholder="${escapeHtml(cf.placeholder || '')}"
+                   class="entry-cf-input w-full px-3 py-2 rounded-xl bg-paper-bg border border-paper-border text-sm" />
+          </div>
+        `;
+      }).join('');
+
+      openModal(`
+        <div class="px-5 py-4 border-b border-paper-border flex items-center justify-between">
+          <h3 class="text-base font-bold text-paper-ink">${existing ? '編輯項目' : '新增日程 / 子彈筆記'}</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-paper-bg text-paper-muted flex items-center justify-center">✕</button>
+        </div>
+
+        <form id="entry-form" onsubmit="saveEntryForm(event, '${editId || ''}')" class="p-5 space-y-4 overflow-y-auto">
+          <!-- Entry Type Toggle: Time Block vs BuJo Rapid Log -->
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-paper-bg border border-paper-border">
+            <label class="cursor-pointer">
+              <input type="radio" name="entry-type" value="block" ${typeVal === 'block' ? 'checked' : ''} onchange="toggleEntryTimeFields('block')" class="peer hidden" />
+              <div class="py-2 text-center text-xs font-semibold rounded-lg peer-checked:bg-white peer-checked:shadow-2xs peer-checked:text-paper-accent text-paper-muted">
+                時間塊 Time Block
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="entry-type" value="log" ${typeVal === 'log' ? 'checked' : ''} onchange="toggleEntryTimeFields('log')" class="peer hidden" />
+              <div class="py-2 text-center text-xs font-semibold rounded-lg peer-checked:bg-white peer-checked:shadow-2xs peer-checked:text-paper-accent text-paper-muted">
+                任務/筆記 BuJo Log
+              </div>
+            </label>
+          </div>
+
+          <!-- Title & Star -->
+          <div class="flex items-center gap-2">
+            <input type="text" id="entry-title" required value="${escapeHtml(titleVal)}" placeholder="輸入事項名稱（例：作曲練習、正職會議）"
+                   class="flex-1 px-3.5 py-2.5 rounded-xl bg-paper-bg border border-paper-border text-sm font-medium focus:outline-none focus:border-paper-accent" />
+            <label class="cursor-pointer shrink-0">
+              <input type="checkbox" id="entry-starred" ${starredVal ? 'checked' : ''} class="peer hidden" />
+              <div class="w-10 h-10 rounded-xl border border-paper-border bg-paper-bg peer-checked:bg-amber-50 peer-checked:border-amber-300 text-gray-300 peer-checked:text-amber-500 flex items-center justify-center text-lg">
+                ★
+              </div>
+            </label>
+          </div>
+
+          <!-- Date & Category -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-paper-muted mb-1">日期</label>
+              <input type="date" id="entry-date" required value="${dateVal}"
+                     class="w-full px-3 py-2 rounded-xl bg-paper-bg border border-paper-border text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-paper-muted mb-1">分類</label>
+              <select id="entry-cat" class="w-full px-3 py-2 rounded-xl bg-paper-bg border border-paper-border text-sm">
+                ${catOptions}
+              </select>
+            </div>
+          </div>
+
+          <!-- Time Range (15-min increments, visible when type === 'block') -->
+          <div id="entry-time-row" class="${typeVal === 'block' ? 'grid' : 'hidden'} grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-paper-muted mb-1">開始時間 (15分刻度)</label>
+              <select id="entry-start" class="w-full px-3 py-2 rounded-xl bg-paper-bg border border-paper-border text-sm font-mono">
+                ${buildTimeOptionsHtml(startVal, false)}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-paper-muted mb-1">結束時間 (15分刻度)</label>
+              <select id="entry-end" class="w-full px-3 py-2 rounded-xl bg-paper-bg border border-paper-border text-sm font-mono">
+                ${buildTimeOptionsHtml(endVal, true)}
+              </select>
+            </div>
+          </div>
+
+          <!-- BuJo Signifier -->
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1.5">子彈筆記狀態符號</label>
+            <div class="grid grid-cols-4 gap-2">
+              ${sigButtons}
+            </div>
+          </div>
+
+          <!-- Custom Fields -->
+          ${appData.customFields.length > 0 ? `
+            <div class="pt-2 border-t border-paper-border space-y-2.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-paper-muted">自訂欄位</div>
+              ${customFieldsHtml}
+            </div>
+          ` : ''}
+
+          <!-- Notes -->
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1">備註 / 細節</label>
+            <textarea id="entry-notes" rows="2" placeholder="補充細節、靈感筆記..."
+                      class="w-full px-3 py-2 rounded-xl bg-paper-bg border border-paper-border text-sm">${escapeHtml(notesVal)}</textarea>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex items-center gap-2 pt-2">
+            ${existing ? `
+              <button type="button" onclick="deleteEntry('${existing.id}')" class="px-4 py-3 rounded-xl bg-rose-50 text-rose-600 text-xs font-bold">
+                刪除
+              </button>
+            ` : ''}
+            <button type="submit" class="flex-1 py-3 rounded-xl bg-paper-accent text-white text-sm font-bold shadow-sm active:scale-[0.99]">
+              儲存項目
+            </button>
+          </div>
+        </form>
+      `);
+    }
+
+    function toggleEntryTimeFields(type) {
+      const row = document.getElementById('entry-time-row');
+      if (!row) return;
+      row.classList.toggle('hidden', type !== 'block');
+      row.classList.toggle('grid', type === 'block');
+    }
+
+    function saveEntryForm(e, editId) {
+      e.preventDefault();
+      const type = document.querySelector('input[name="entry-type"]:checked').value;
+      const title = document.getElementById('entry-title').value.trim();
+      const starred = document.getElementById('entry-starred').checked;
+      const date = document.getElementById('entry-date').value;
+      const categoryId = document.getElementById('entry-cat').value;
+      const startTime = document.getElementById('entry-start').value;
+      const endTime = document.getElementById('entry-end').value;
+      const signifier = document.querySelector('input[name="entry-sig"]:checked').value;
+      const notes = document.getElementById('entry-notes').value.trim();
+
+      if (type === 'block' && timeToMinutes(endTime) <= timeToMinutes(startTime)) {
+        showToast('結束時間必須遲於開始時間', 'error');
+        return;
+      }
+
+      const customValues = {};
+      document.querySelectorAll('.entry-cf-input').forEach(el => {
+        customValues[el.dataset.cfId] = el.value.trim();
+      });
+
+      if (editId) {
+        const idx = appData.entries.findIndex(item => item.id === editId);
+        if (idx >= 0) {
+          appData.entries[idx] = {
+            ...appData.entries[idx],
+            type, title, starred, date, categoryId, startTime, endTime, signifier, notes, customValues
+          };
+        }
+      } else {
+        appData.entries.push({
+          id: 'ent-' + Date.now(),
+          type, title, starred, date, categoryId, startTime, endTime, signifier, notes, customValues
+        });
+      }
+
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(editId ? '已更新項目' : '已新增項目');
+    }
+
+    function deleteEntry(id) {
+      appData.entries = appData.entries.filter(e => e.id !== id);
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('已刪除項目');
+    }
+
+    // ------------------- CATEGORY, CUSTOM FIELD, HABIT & TEMPLATE MODALS -------------------
+    function openEditCategoryModal(catId) {
+      const existing = catId ? appData.categories.find(c => c.id === catId) : null;
+      const swatches = [
+        { color: '#E2E8F0', text: '#334155', dot: '#64748B', label: '岩灰' },
+        { color: '#FEF3C7', text: '#78350F', dot: '#D97706', label: '暖黃' },
+        { color: '#D1FAE5', text: '#065F46', dot: '#059669', label: '鼠尾草綠' },
+        { color: '#FFE4E6', text: '#881337', dot: '#E11D48', label: '莫蘭迪粉' },
+        { color: '#E0E7FF', text: '#3730A3', dot: '#4F46E5', label: '霧藍' },
+        { color: '#F3E8FF', text: '#581C87', dot: '#9333EA', label: '淡紫' },
+        { color: '#FFEDD5', text: '#7C2D12', dot: '#EA580C', label: '陶橘' }
+      ];
+
+      const selectedColor = existing?.color || swatches[2].color;
+
+      const swatchHtml = swatches.map((s, idx) => `
+        <label class="cursor-pointer">
+          <input type="radio" name="cat-swatch" value="${idx}" ${s.color === selectedColor ? 'checked' : ''} class="peer hidden" />
+          <div style="background-color:${s.color}; color:${s.text};"
+               class="px-3 py-2 rounded-xl border-2 border-transparent peer-checked:border-paper-ink text-xs font-semibold text-center">
+            ${s.label}
+          </div>
+        </label>
+      `).join('');
+
+      openModal(`
+        <div class="px-5 py-4 border-b border-paper-border flex items-center justify-between">
+          <h3 class="text-base font-bold">${existing ? '修改分類' : '新增分類'}</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-paper-bg text-paper-muted flex items-center justify-center">✕</button>
+        </div>
+        <form onsubmit="saveCategoryForm(event, '${catId || ''}')" class="p-5 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1">分類名稱</label>
+            <input type="text" id="cat-name-input" required value="${escapeHtml(existing?.name || '')}" placeholder="例：兼職 / 練琴 / 閱讀"
+                   class="w-full px-3.5 py-2.5 rounded-xl bg-paper-bg border border-paper-border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1.5">選擇柔和色調</label>
+            <div class="grid grid-cols-3 gap-2">${swatchHtml}</div>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-paper-accent text-white text-sm font-bold">儲存分類</button>
+        </form>
+      `);
+    }
+
+    function saveCategoryForm(e, catId) {
+      e.preventDefault();
+      const swatches = [
+        { color: '#E2E8F0', text: '#334155', dot: '#64748B' },
+        { color: '#FEF3C7', text: '#78350F', dot: '#D97706' },
+        { color: '#D1FAE5', text: '#065F46', dot: '#059669' },
+        { color: '#FFE4E6', text: '#881337', dot: '#E11D48' },
+        { color: '#E0E7FF', text: '#3730A3', dot: '#4F46E5' },
+        { color: '#F3E8FF', text: '#581C87', dot: '#9333EA' },
+        { color: '#FFEDD5', text: '#7C2D12', dot: '#EA580C' }
+      ];
+      const name = document.getElementById('cat-name-input').value.trim();
+      const swatchIdx = Number(document.querySelector('input[name="cat-swatch"]:checked')?.value || 0);
+      const chosen = swatches[swatchIdx];
+
+      if (catId) {
+        const cat = appData.categories.find(c => c.id === catId);
+        if (cat) Object.assign(cat, { name, ...chosen });
+      } else {
+        appData.categories.push({ id: 'cat-' + Date.now(), name, ...chosen });
+      }
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('已儲存分類');
+    }
+
+    function deleteCategory(catId) {
+      appData.categories = appData.categories.filter(c => c.id !== catId);
+      saveState();
+      renderApp();
+      showToast('已刪除分類');
+    }
+
+    function openAddCustomFieldModal() {
+      openModal(`
+        <div class="px-5 py-4 border-b border-paper-border flex items-center justify-between">
+          <h3 class="text-base font-bold">新增自訂欄位</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-paper-bg text-paper-muted flex items-center justify-center">✕</button>
+        </div>
+        <form onsubmit="saveCustomFieldForm(event)" class="p-5 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1">欄位名稱</label>
+            <input type="text" id="cf-name" required placeholder="例：樂器 / 客戶 / 心情狀態"
+                   class="w-full px-3.5 py-2.5 rounded-xl bg-paper-bg border border-paper-border text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1">欄位類型</label>
+            <select id="cf-type" onchange="document.getElementById('cf-options-wrap').classList.toggle('hidden', this.value !== 'select')"
+                    class="w-full px-3 py-2.5 rounded-xl bg-paper-bg border border-paper-border text-sm">
+              <option value="text">自由輸入文字 / 標籤</option>
+              <option value="select">下拉選項清單</option>
+            </select>
+          </div>
+          <div id="cf-options-wrap" class="hidden">
+            <label class="block text-xs font-semibold text-paper-muted mb-1">選項（用逗號分隔）</label>
+            <input type="text" id="cf-options" placeholder="例：高, 中, 低"
+                   class="w-full px-3.5 py-2.5 rounded-xl bg-paper-bg border border-paper-border text-sm" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-paper-accent text-white text-sm font-bold">新增欄位</button>
+        </form>
+      `);
+    }
+
+    function saveCustomFieldForm(e) {
+      e.preventDefault();
+      const name = document.getElementById('cf-name').value.trim();
+      const type = document.getElementById('cf-type').value;
+      const optionsRaw = document.getElementById('cf-options').value;
+      const options = type === 'select'
+        ? optionsRaw.split(/[,，]/).map(s => s.trim()).filter(Boolean)
+        : [];
+
+      appData.customFields.push({
+        id: 'cf-' + Date.now(),
+        name,
+        type,
+        placeholder: `輸入${name}...`,
+        options
+      });
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('已新增自訂欄位');
+    }
+
+    function deleteCustomField(cfId) {
+      appData.customFields = appData.customFields.filter(c => c.id !== cfId);
+      saveState();
+      renderApp();
+      showToast('已移除欄位');
+    }
+
+    function openAddHabitModal() {
+      openModal(`
+        <div class="px-5 py-4 border-b border-paper-border flex items-center justify-between">
+          <h3 class="text-base font-bold">新增習慣追蹤項目</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-paper-bg text-paper-muted flex items-center justify-center">✕</button>
+        </div>
+        <form onsubmit="saveHabitForm(event)" class="p-5 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1">習慣名稱</label>
+            <input type="text" id="habit-name" required placeholder="例：聽新歌參考 15m / 飲水 2L"
+                   class="w-full px-3.5 py-2.5 rounded-xl bg-paper-bg border border-paper-border text-sm" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-paper-accent text-white text-sm font-bold">新增習慣</button>
+        </form>
+      `);
+    }
+
+    function saveHabitForm(e) {
+      e.preventDefault();
+      const name = document.getElementById('habit-name').value.trim();
+      appData.habits.push({ id: 'hab-' + Date.now(), name });
+      saveState();
+      closeModal();
+      renderApp();
+      showToast('已新增習慣項目');
+    }
+
+    function deleteHabit(id) {
+      appData.habits = appData.habits.filter(h => h.id !== id);
+      saveState();
+      renderApp();
+      showToast('已移除習慣項目');
+    }
+
+    // Save current Day or Week as Template
+    function saveCurrentDayAsTemplate(dateStr) {
+      const items = appData.entries.filter(e => e.date === dateStr);
+      if (items.length === 0) {
+        showToast('當日未有任何項目可儲存為範本', 'error');
+        return;
+      }
+      openModal(`
+        <div class="px-5 py-4 border-b border-paper-border flex items-center justify-between">
+          <h3 class="text-base font-bold">儲存單日範本</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-paper-bg text-paper-muted flex items-center justify-center">✕</button>
+        </div>
+        <form onsubmit="confirmSaveDayTemplate(event, '${dateStr}')" class="p-5 space-y-4">
+          <p class="text-xs text-paper-muted">將會儲存 ${dateStr} 嘅 ${items.length} 個時間塊與任務作為可重複套用範本。</p>
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1">範本名稱</label>
+            <input type="text" id="tpl-name" required placeholder="例：平日返工日 / 週末創作日"
+                   class="w-full px-3.5 py-2.5 rounded-xl bg-paper-bg border border-paper-border text-sm" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-paper-accent text-white text-sm font-bold">儲存範本</button>
+        </form>
+      `);
+    }
+
+    function confirmSaveDayTemplate(e, dateStr) {
+      e.preventDefault();
+      const name = document.getElementById('tpl-name').value.trim();
+      const items = appData.entries.filter(item => item.date === dateStr).map(item => ({
+        type: item.type,
+        startTime: item.startTime,
+        endTime: item.endTime,
+        title: item.title,
+        categoryId: item.categoryId,
+        signifier: 'task',
+        starred: item.starred,
+        notes: item.notes,
+        customValues: { ...(item.customValues || {}) }
+      }));
+
+      appData.templates.push({
+        id: 'tpl-' + Date.now(),
+        name,
+        scope: 'day',
+        items
+      });
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`已儲存範本「${name}」`);
+    }
+
+    function saveCurrentWeekAsTemplate(weekStartStr) {
+      const weekEndStr = addDays(weekStartStr, 6);
+      const items = appData.entries.filter(e => e.date >= weekStartStr && e.date <= weekEndStr);
+      if (items.length === 0) {
+        showToast('本週未有任何項目可儲存為範本', 'error');
+        return;
+      }
+      openModal(`
+        <div class="px-5 py-4 border-b border-paper-border flex items-center justify-between">
+          <h3 class="text-base font-bold">儲存整週範本</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-paper-bg text-paper-muted flex items-center justify-center">✕</button>
+        </div>
+        <form onsubmit="confirmSaveWeekTemplate(event, '${weekStartStr}')" class="p-5 space-y-4">
+          <p class="text-xs text-paper-muted">將會儲存本週（${weekStartStr} 起 7 日）共 ${items.length} 個項目。</p>
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1">整週範本名稱</label>
+            <input type="text" id="tpl-week-name" required placeholder="例：標準返工＋教笛週"
+                   class="w-full px-3.5 py-2.5 rounded-xl bg-paper-bg border border-paper-border text-sm" />
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-paper-accent text-white text-sm font-bold">儲存整週範本</button>
+        </form>
+      `);
+    }
+
+    function confirmSaveWeekTemplate(e, weekStartStr) {
+      e.preventDefault();
+      const name = document.getElementById('tpl-week-name').value.trim();
+      const weekEndStr = addDays(weekStartStr, 6);
+      const startDt = parseDateStr(weekStartStr);
+
+      const items = appData.entries
+        .filter(item => item.date >= weekStartStr && item.date <= weekEndStr)
+        .map(item => {
+          const dayOffset = Math.round((parseDateStr(item.date) - startDt) / 86400000);
+          return {
+            dayOffset,
+            type: item.type,
+            startTime: item.startTime,
+            endTime: item.endTime,
+            title: item.title,
+            categoryId: item.categoryId,
+            signifier: 'task',
+            starred: item.starred,
+            notes: item.notes,
+            customValues: { ...(item.customValues || {}) }
+          };
+        });
+
+      appData.templates.push({
+        id: 'tpl-' + Date.now(),
+        name,
+        scope: 'week',
+        items
+      });
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`已儲存整週範本「${name}」`);
+    }
+
+    function openApplyTemplateModal(scope, targetDateOrWeekStart, preselectTplId = null) {
+      const matchingTemplates = appData.templates.filter(t => t.scope === scope);
+      if (matchingTemplates.length === 0) {
+        showToast(scope === 'week' ? '暫無整週範本，請先儲存一個' : '暫無單日範本，請先儲存一個', 'error');
+        return;
+      }
+
+      const optionsHtml = matchingTemplates.map(t => `
+        <option value="${t.id}" ${t.id === preselectTplId ? 'selected' : ''}>${escapeHtml(t.name)} (${t.items.length}項)</option>
+      `).join('');
+
+      openModal(`
+        <div class="px-5 py-4 border-b border-paper-border flex items-center justify-between">
+          <h3 class="text-base font-bold">套用${scope === 'week' ? '整週' : '單日'}範本</h3>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-paper-bg text-paper-muted flex items-center justify-center">✕</button>
+        </div>
+        <form onsubmit="confirmApplyTemplate(event, '${scope}', '${targetDateOrWeekStart}')" class="p-5 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1">選擇範本</label>
+            <select id="apply-tpl-id" class="w-full px-3 py-2.5 rounded-xl bg-paper-bg border border-paper-border text-sm">
+              ${optionsHtml}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1.5">套用方式</label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="cursor-pointer">
+                <input type="radio" name="apply-mode" value="merge" checked class="peer hidden" />
+                <div class="p-3 rounded-xl border border-paper-border peer-checked:border-paper-accent peer-checked:bg-paper-accentLight text-xs">
+                  <div class="font-bold text-paper-ink">合併加入 Merge</div>
+                  <div class="text-[10px] text-paper-muted mt-0.5">保留現有行程，疊加範本</div>
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="apply-mode" value="overwrite" class="peer hidden" />
+                <div class="p-3 rounded-xl border border-paper-border peer-checked:border-rose-500 peer-checked:bg-rose-50 text-xs">
+                  <div class="font-bold text-rose-800">覆蓋重設 Overwrite</div>
+                  <div class="text-[10px] text-rose-600 mt-0.5">清空該日/週原有行程</div>
+                </div>
+              </label>
+            </div>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-paper-accent text-white text-sm font-bold">確認套用</button>
+        </form>
+      `);
+    }
+
+    function confirmApplyTemplate(e, scope, targetStr) {
+      e.preventDefault();
+      const tplId = document.getElementById('apply-tpl-id').value;
+      const mode = document.querySelector('input[name="apply-mode"]:checked').value;
+      const tpl = appData.templates.find(t => t.id === tplId);
+      if (!tpl) return;
+
+      if (mode === 'overwrite') {
+        if (scope === 'day') {
+          appData.entries = appData.entries.filter(item => item.date !== targetStr);
+        } else {
+          const endStr = addDays(targetStr, 6);
+          appData.entries = appData.entries.filter(item => item.date < targetStr || item.date > endStr);
+        }
+      }
+
+      tpl.items.forEach((item, idx) => {
+        const assignedDate = scope === 'week' ? addDays(targetStr, item.dayOffset || 0) : targetStr;
+        appData.entries.push({
+          ...JSON.parse(JSON.stringify(item)),
+          id: 'ent-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
+          date: assignedDate,
+          signifier: 'task'
+        });
+      });
+
+      saveState();
+      closeModal();
+      renderApp();
+      showToast(`已套用範本「${tpl.name}」`);
+    }
+
+    function deleteTemplate(id) {
+      appData.templates = appData.templates.filter(t => t.id !== id);
+      saveState();
+      renderApp();
+      showToast('已刪除範本');
+    }
+
+    /**
+     * ============================================================================
+     * 7. HIGH-RESOLUTION IMAGE EXPORT ENGINE (PNG / JPEG + CUSTOM SIZE + THEMES)
+     * ============================================================================
+     */
+    let exportConfig = {
+      viewType: 'daily', // 'daily' | 'weekly' | 'monthly'
+      preset: 'phone', // 'phone' | 'tablet' | 'a4' | 'square' | 'custom'
+      width: 1440,
+      height: 3120,
+      theme: 'cream', // 'white' | 'cream' | 'grid'
+      format: 'png', // 'png' | 'jpeg'
+      quality: 0.92
+    };
+
+    function openExportModal() {
+      // Default export view matches current tab if applicable
+      if (['daily', 'weekly', 'monthly'].includes(uiState.activeTab)) {
+        exportConfig.viewType = uiState.activeTab;
+      }
+
+      openModal(`
+        <div class="px-5 py-4 border-b border-paper-border flex items-center justify-between">
+          <div>
+            <h3 class="text-base font-bold text-paper-ink">匯出高清時間表圖片</h3>
+            <p class="text-[11px] text-paper-muted">支援指定尺寸、子彈筆記紙張質感、PNG / JPEG</p>
+          </div>
+          <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-paper-bg text-paper-muted flex items-center justify-center">✕</button>
+        </div>
+
+        <div class="p-5 space-y-3.5 overflow-y-auto">
+          <!-- View Scope & Paper Theme -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-paper-muted mb-1">匯出視圖</label>
+              <select id="exp-view" onchange="updateExportOption('viewType', this.value)" class="w-full px-3 py-2 rounded-xl bg-paper-bg border border-paper-border text-xs font-semibold">
+                <option value="daily" ${exportConfig.viewType === 'daily' ? 'selected' : ''}>Daily 今日日程 (${uiState.selectedDate})</option>
+                <option value="weekly" ${exportConfig.viewType === 'weekly' ? 'selected' : ''}>Weekly 7日週表</option>
+                <option value="monthly" ${exportConfig.viewType === 'monthly' ? 'selected' : ''}>Monthly 月曆總覽 (${uiState.selectedMonth})</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-paper-muted mb-1">紙張風格 Theme</label>
+              <select id="exp-theme" onchange="updateExportOption('theme', this.value)" class="w-full px-3 py-2 rounded-xl bg-paper-bg border border-paper-border text-xs font-semibold">
+                <option value="cream" ${exportConfig.theme === 'cream' ? 'selected' : ''}>暖米色點陣紙 (BuJo Dot Grid)</option>
+                <option value="white" ${exportConfig.theme === 'white' ? 'selected' : ''}>純白極簡 (Pure White)</option>
+                <option value="grid" ${exportConfig.theme === 'grid' ? 'selected' : ''}>極細灰格線 (Fine Grid)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Size Presets -->
+          <div>
+            <label class="block text-xs font-semibold text-paper-muted mb-1">圖片尺寸預設</label>
+            <select id="exp-preset" onchange="onExportPresetChange(this.value)" class="w-full px-3 py-2 rounded-xl bg-paper-bg border border-paper-border text-xs font-semibold">
+              <option value="phone" ${exportConfig.preset === 'phone' ? 'selected' : ''}>手機直向 Wallpaper (9:19.5 · 1440 × 3120)</option>
+              <option value="a4" ${exportConfig.preset === 'a4' ? 'selected' : ''}>A4 直向列印 / 平板 (1240 × 1754)</option>
+              <option value="tablet" ${exportConfig.preset === 'tablet' ? 'selected' : ''}>橫向桌面 / 電腦 (16:9 · 1920 × 1080)</option>
+              <option value="square" ${exportConfig.preset === 'square' ? 'selected' : ''}>正方形筆記貼圖 (1:1 · 1200 × 1200)</option>
+              <option value="custom" ${exportConfig.preset === 'custom' ? 'selected' : ''}>自訂像素 (Custom W × H)</option>
+            </select>
+          </div>
+
+          <!-- Custom W x H Inputs -->
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-paper-muted mb-1">寬度 Width (px)</label>
+              <input type="number" id="exp-width" min="400" max="4000" value="${exportConfig.width}" onchange="updateCustomDimension()"
+                     class="w-full px-3 py-1.5 rounded-xl bg-paper-bg border border-paper-border text-xs font-mono" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-paper-muted mb-1">高度 Height (px)</label>
+              <input type="number" id="exp-height" min="400" max="4000" value="${exportConfig.height}" onchange="updateCustomDimension()"
+                     class="w-full px-3 py-1.5 rounded-xl bg-paper-bg border border-paper-border text-xs font-mono" />
+            </div>
+          </div>
+
+          <!-- Format & JPEG Quality -->
+          <div class="grid grid-cols-2 gap-3 items-center">
+            <div>
+              <label class="block text-xs font-semibold text-paper-muted mb-1">檔案格式</label>
+              <select id="exp-format" onchange="updateExportOption('format', this.value)" class="w-full px-3 py-2 rounded-xl bg-paper-bg border border-paper-border text-xs font-semibold">
+                <option value="png" ${exportConfig.format === 'png' ? 'selected' : ''}>PNG (無損超清晰)</option>
+                <option value="jpeg" ${exportConfig.format === 'jpeg' ? 'selected' : ''}>JPEG (檔案較細)</option>
+              </select>
+            </div>
+            <div id="exp-quality-box" class="${exportConfig.format === 'jpeg' ? '' : 'opacity-40 pointer-events-none'}">
+              <label class="block text-xs font-semibold text-paper-muted mb-1">JPEG 畫質 (${Math.round(exportConfig.quality * 100)}%)</label>
+              <input type="range" min="0.5" max="1" step="0.05" value="${exportConfig.quality}"
+                     onchange="updateExportOption('quality', Number(this.value))" class="w-full accent-emerald-700" />
+            </div>
+          </div>
+
+          <!-- Live Preview Box -->
+          <div class="bg-paper-bg rounded-2xl border border-paper-border p-3 flex flex-col items-center">
+            <div class="text-[10px] font-mono text-paper-muted mb-2">即時預覽 Preview (${exportConfig.width} × ${exportConfig.height}px)</div>
+            <div class="max-h-[240px] overflow-hidden rounded-xl shadow-md border border-paper-border bg-white flex items-center justify-center">
+              <img id="export-preview-img" alt="Export Preview" class="max-h-[238px] w-auto object-contain" />
+            </div>
+          </div>
+
+          <!-- Download Button -->
+          <button onclick="downloadRenderedImage()" class="w-full py-3.5 rounded-xl bg-paper-accent text-white text-sm font-bold shadow-md active:scale-[0.99] flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            <span>下載 ${exportConfig.format.toUpperCase()} 圖片</span>
+          </button>
+        </div>
+      `);
+
+      renderExportCanvasPreview();
+    }
+
+    function onExportPresetChange(preset) {
+      exportConfig.preset = preset;
+      const map = {
+        phone: [1440, 3120],
+        a4: [1240, 1754],
+        tablet: [1920, 1080],
+        square: [1200, 1200]
+      };
+      if (map[preset]) {
+        exportConfig.width = map[preset][0];
+        exportConfig.height = map[preset][1];
+        document.getElementById('exp-width').value = exportConfig.width;
+        document.getElementById('exp-height').value = exportConfig.height;
+      }
+      renderExportCanvasPreview();
+    }
+
+    function updateCustomDimension() {
+      exportConfig.preset = 'custom';
+      document.getElementById('exp-preset').value = 'custom';
+      exportConfig.width = Math.max(400, Math.min(4000, Number(document.getElementById('exp-width').value) || 1080));
+      exportConfig.height = Math.max(400, Math.min(4000, Number(document.getElementById('exp-height').value) || 1920));
+      renderExportCanvasPreview();
+    }
+
+    function updateExportOption(key, val) {
+      exportConfig[key] = val;
+      if (key === 'format') {
+        const qBox = document.getElementById('exp-quality-box');
+        if (qBox) {
+          qBox.classList.toggle('opacity-40', val !== 'jpeg');
+          qBox.classList.toggle('pointer-events-none', val !== 'jpeg');
+        }
+      }
+      renderExportCanvasPreview();
+    }
+
+    // Helper: Draw rounded rectangle on HTML5 Canvas
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    // Helper: Truncate text with ellipsis to fit maxWidth
+    function drawClippedText(ctx, text, x, y, maxWidth) {
+      if (maxWidth <= 10) return;
+      let str = String(text);
+      if (ctx.measureText(str).width <= maxWidth) {
+        ctx.fillText(str, x, y);
+        return;
+      }
+      while (str.length > 0 && ctx.measureText(str + '…').width > maxWidth) {
+        str = str.slice(0, -1);
+      }
+      ctx.fillText(str + '…', x, y);
+    }
+
+    // Render crisp high-DPI Canvas image for Daily / Weekly / Monthly
+    function renderExportCanvasPreview() {
+      const canvas = document.getElementById('export-canvas');
+      const W = exportConfig.width;
+      const H = exportConfig.height;
+      canvas.width = W;
+      canvas.height = H;
+
+      const ctx = canvas.getContext('2d');
+      const scale = Math.min(W, H) / 1080; // Responsive typography scaling factor
+
+      // 1. Paper Background & Texture
+      if (exportConfig.theme === 'cream') {
+        ctx.fillStyle = '#F6F2E9';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#D3CEC2';
+        const step = Math.round(28 * scale);
+        for (let x = step; x < W; x += step) {
+          for (let y = step; y < H; y += step) {
+            ctx.beginPath();
+            ctx.arc(x, y, Math.max(1.2, 1.5 * scale), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else if (exportConfig.theme === 'grid') {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#ECECE8';
+        ctx.lineWidth = Math.max(1, 1.2 * scale);
+        const step = Math.round(36 * scale);
+        for (let x = 0; x < W; x += step) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 0; y < H; y += step) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Safe margin (extra top padding on tall phone wallpapers to clear lock-screen clock)
+      const isTallPhone = H / W > 1.7;
+      const padX = Math.round(54 * scale);
+      const padTop = isTallPhone ? Math.round(H * 0.14) : Math.round(56 * scale);
+      const padBottom = Math.round(54 * scale);
+      const innerW = W - padX * 2;
+      const innerH = H - padTop - padBottom;
+
+      // Header Section
+      ctx.fillStyle = '#26292E';
+      ctx.font = `700 ${Math.round(34 * scale)}px "Inter", "Noto Sans TC", sans-serif`;
+      let headerTitle = '';
+      let headerSub = '';
+
+      if (exportConfig.viewType === 'daily') {
+        headerTitle = `DAILY LOG · ${formatDisplayDate(uiState.selectedDate)}`;
+        headerSub = `${uiState.selectedDate}  |  • Task   × Done   > Migrated   — Note`;
+      } else if (exportConfig.viewType === 'weekly') {
+        headerTitle = `WEEKLY TIME TABLE`;
+        headerSub = `${uiState.selectedWeekStart}  —  ${addDays(uiState.selectedWeekStart, 6)}`;
+      } else {
+        headerTitle = `MONTHLY OVERVIEW · ${uiState.selectedMonth}`;
+        headerSub = `Bullet Journal & Habit Tracker`;
+      }
+
+      ctx.fillText(headerTitle, padX, padTop);
+      ctx.fillStyle = '#6E737D';
+      ctx.font = `500 ${Math.round(18 * scale)}px "JetBrains Mono", "Noto Sans TC", sans-serif`;
+      ctx.fillText(headerSub, padX, padTop + Math.round(30 * scale));
+
+      // Divider Line
+      const contentTop = padTop + Math.round(52 * scale);
+      ctx.strokeStyle = '#D5D2C8';
+      ctx.lineWidth = Math.max(1.5, 2 * scale);
+      ctx.beginPath();
+      ctx.moveTo(padX, contentTop);
+      ctx.lineTo(padX + innerW, contentTop);
+      ctx.stroke();
+
+      const bodyY = contentTop + Math.round(24 * scale);
+      const bodyH = H - bodyY - padBottom;
+
+      // 2. Draw Selected View Layout
+      if (exportConfig.viewType === 'daily') {
+        drawDailyOnCanvas(ctx, padX, bodyY, innerW, bodyH, scale);
+      } else if (exportConfig.viewType === 'weekly') {
+        drawWeeklyOnCanvas(ctx, padX, bodyY, innerW, bodyH, scale);
+      } else {
+        drawMonthlyOnCanvas(ctx, padX, bodyY, innerW, bodyH, scale);
+      }
+
+      // Update preview <img>
+      const previewImg = document.getElementById('export-preview-img');
+      if (previewImg) {
+        const mime = exportConfig.format === 'jpeg' ? 'image/jpeg' : 'image/png';
+        previewImg.src = canvas.toDataURL(mime, exportConfig.quality);
+      }
+    }
+
+    function drawDailyOnCanvas(ctx, x, y, w, h, scale) {
+      const dateStr = uiState.selectedDate;
+      const entries = appData.entries.filter(e => e.date === dateStr);
+      const blocks = entries.filter(e => e.type === 'block').sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+      const logs = entries.filter(e => e.type === 'log');
+
+      // Responsive split: if landscape, side-by-side; if portrait, top timeline + bottom BuJo log
+      const isLandscape = w > h;
+      const tlX = x;
+      const tlY = y;
+      const tlW = isLandscape ? w * 0.58 : w;
+      const tlH = isLandscape ? h : h * 0.65;
+
+      const logX = isLandscape ? x + tlW + 24 * scale : x;
+      const logY = isLandscape ? y : y + tlH + 24 * scale;
+      const logW = isLandscape ? w - tlW - 24 * scale : w;
+      const logH = isLandscape ? h : h - tlH - 24 * scale;
+
+      // Time Axis (07:00 - 24:00)
+      const startHour = 7;
+      const endHour = 24;
+      const totalHours = endHour - startHour;
+      const rowH = tlH / totalHours;
+      const labelW = 68 * scale;
+
+      for (let hr = startHour; hr <= endHour; hr++) {
+        const py = tlY + (hr - startHour) * rowH;
+        ctx.fillStyle = '#6E737D';
+        ctx.font = `500 ${Math.round(15 * scale)}px "JetBrains Mono", sans-serif`;
+        ctx.fillText(`${String(hr).padStart(2, '0')}:00`, tlX, py + 5 * scale);
+
+        ctx.strokeStyle = '#E2DFD7';
+        ctx.lineWidth = Math.max(1, 1 * scale);
+        ctx.beginPath();
+        ctx.moveTo(tlX + labelW, py);
+        ctx.lineTo(tlX + tlW, py);
+        ctx.stroke();
+      }
+
+      // Time Blocks
+      blocks.forEach(b => {
+        const sMin = Math.max(startHour * 60, timeToMinutes(b.startTime));
+        const eMin = Math.min(endHour * 60, timeToMinutes(b.endTime));
+        if (eMin <= sMin) return;
+
+        const by = tlY + ((sMin - startHour * 60) / 60) * rowH + 2;
+        const bh = Math.max(22 * scale, ((eMin - sMin) / 60) * rowH - 4);
+        const bx = tlX + labelW + 6 * scale;
+        const bw = tlW - labelW - 8 * scale;
+        const cat = getCategoryById(b.categoryId);
+        const sig = getSignifierObj(b.signifier);
+
+        ctx.fillStyle = cat.color;
+        drawRoundRect(ctx, bx, by, bw, bh, 10 * scale);
+        ctx.fill();
+
+        ctx.fillStyle = cat.dot;
+        ctx.fillRect(bx, by + 4 * scale, 4 * scale, bh - 8 * scale);
+
+        ctx.fillStyle = cat.text;
+        ctx.font = `600 ${Math.round(17 * scale)}px "Inter", "Noto Sans TC", sans-serif`;
+        const label = `${sig.symbol} ${b.starred ? '★ ' : ''}${b.title} (${b.startTime}–${b.endTime})`;
+        drawClippedText(ctx, label, bx + 12 * scale, by + Math.min(bh * 0.65, 22 * scale), bw - 20 * scale);
+      });
+
+      // BuJo Rapid Log Box
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      drawRoundRect(ctx, logX, logY, logW, logH, 16 * scale);
+      ctx.fill();
+      ctx.strokeStyle = '#D5D2C8';
+      ctx.lineWidth = 1.5 * scale;
+      ctx.stroke();
+
+      ctx.fillStyle = '#26292E';
+      ctx.font = `700 ${Math.round(18 * scale)}px "Inter", "Noto Sans TC", sans-serif`;
+      ctx.fillText('RAPID LOG & PRIORITIES', logX + 20 * scale, logY + 30 * scale);
+
+      let curY = logY + 62 * scale;
+      const lineStep = 34 * scale;
+      logs.forEach(item => {
+        if (curY > logY + logH - 16 * scale) return;
+        const sig = getSignifierObj(item.signifier);
+        const cat = getCategoryById(item.categoryId);
+
+        ctx.fillStyle = cat.dot;
+        ctx.beginPath();
+        ctx.arc(logX + 24 * scale, curY - 5 * scale, 4 * scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = item.signifier === 'done' ? '#8E939E' : '#26292E';
+        ctx.font = `500 ${Math.round(17 * scale)}px "Inter", "Noto Sans TC", sans-serif`;
+        const lineText = `${sig.symbol}  ${item.starred ? '★ ' : ''}${item.title}`;
+        drawClippedText(ctx, lineText, logX + 38 * scale, curY, logW - 56 * scale);
+        curY += lineStep;
+      });
+    }
+
+    function drawWeeklyOnCanvas(ctx, x, y, w, h, scale) {
+      const weekStart = uiState.selectedWeekStart;
+      const dayNames = ['MON 週一', 'TUE 週二', 'WED 週三', 'THU 週四', 'FRI 週五', 'SAT 週六', 'SUN 週日'];
+      const habitH = Math.min(180 * scale, h * 0.22);
+      const gridH = h - habitH - 20 * scale;
+      const colW = (w - 6 * (10 * scale)) / 7;
+
+      for (let i = 0; i < 7; i++) {
+        const dStr = addDays(weekStart, i);
+        const isToday = dStr === realTodayStr;
+        const cx = x + i * (colW + 10 * scale);
+
+        ctx.fillStyle = isToday ? 'rgba(235, 241, 239, 0.9)' : 'rgba(255, 255, 255, 0.88)';
+        drawRoundRect(ctx, cx, y, colW, gridH, 12 * scale);
+        ctx.fill();
+        ctx.strokeStyle = isToday ? '#4A6B62' : '#D5D2C8';
+        ctx.lineWidth = (isToday ? 2.5 : 1.2) * scale;
+        ctx.stroke();
+
+        // Column Header
+        ctx.fillStyle = isToday ? '#4A6B62' : '#26292E';
+        ctx.font = `700 ${Math.round(15 * scale)}px "Inter", "Noto Sans TC", sans-serif`;
+        drawClippedText(ctx, dayNames[i], cx + 10 * scale, y + 26 * scale, colW - 20 * scale);
+
+        ctx.fillStyle = '#6E737D';
+        ctx.font = `500 ${Math.round(13 * scale)}px "JetBrains Mono", sans-serif`;
+        ctx.fillText(dStr.slice(5), cx + 10 * scale, y + 46 * scale);
+
+        // Entries in column
+        const entries = appData.entries
+          .filter(e => e.date === dStr)
+          .sort((a, b) => (a.startTime || '99:99').localeCompare(b.startTime || '99:99'));
+
+        let ey = y + 66 * scale;
+        entries.forEach(ent => {
+          if (ey > y + gridH - 36 * scale) return;
+          const cat = getCategoryById(ent.categoryId);
+          const sig = getSignifierObj(ent.signifier);
+          const cardH = ent.type === 'block' ? 46 * scale : 32 * scale;
+
+          ctx.fillStyle = cat.color;
+          drawRoundRect(ctx, cx + 8 * scale, ey, colW - 16 * scale, cardH, 8 * scale);
+          ctx.fill();
+
+          ctx.fillStyle = cat.text;
+          ctx.font = `600 ${Math.round(13 * scale)}px "Inter", "Noto Sans TC", sans-serif`;
+          drawClippedText(ctx, `${sig.symbol} ${ent.title}`, cx + 14 * scale, ey + 19 * scale, colW - 28 * scale);
+
+          if (ent.type === 'block') {
+            ctx.font = `500 ${Math.round(11 * scale)}px "JetBrains Mono", sans-serif`;
+            drawClippedText(ctx, `${ent.startTime}–${ent.endTime}`, cx + 14 * scale, ey + 36 * scale, colW - 28 * scale);
+          }
+          ey += cardH + 8 * scale;
+        });
+      }
+
+      // Bottom Habit Tracker Strip
+      const hy = y + gridH + 20 * scale;
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      drawRoundRect(ctx, x, hy, w, habitH, 14 * scale);
+      ctx.fill();
+      ctx.strokeStyle = '#D5D2C8';
+      ctx.stroke();
+
+      ctx.fillStyle = '#26292E';
+      ctx.font = `700 ${Math.round(16 * scale)}px "Inter", "Noto Sans TC", sans-serif`;
+      ctx.fillText('HABIT TRACKER', x + 18 * scale, hy + 28 * scale);
+
+      appData.habits.slice(0, 4).forEach((hab, hIdx) => {
+        const rowY = hy + (56 + hIdx * 28) * scale;
+        ctx.fillStyle = '#26292E';
+        ctx.font = `500 ${Math.round(14 * scale)}px "Inter", "Noto Sans TC", sans-serif`;
+        drawClippedText(ctx, hab.name, x + 18 * scale, rowY, 220 * scale);
+
+        for (let d = 0; d < 7; d++) {
+          const dStr = addDays(weekStart, d);
+          const checked = (appData.habitLogs[dStr] || []).includes(hab.id);
+          const dx = x + 260 * scale + d * 42 * scale;
+          ctx.fillStyle = checked ? '#4A6B62' : '#D5D2C8';
+          ctx.beginPath();
+          ctx.arc(dx, rowY - 5 * scale, 7 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+    }
+
+    function drawMonthlyOnCanvas(ctx, x, y, w, h, scale) {
+      const [yearStr, monthStr] = uiState.selectedMonth.split('-');
+      const year = Number(yearStr);
+      const month = Number(monthStr);
+      const firstDay = new Date(year, month - 1, 1);
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const startWeekday = (firstDay.getDay() + 6) % 7;
+      const totalRows = Math.ceil((startWeekday + daysInMonth) / 7);
+
+      const headerH = 34 * scale;
+      const cellW = w / 7;
+      const cellH = (h - headerH) / totalRows;
+      const headers = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+      headers.forEach((lbl, i) => {
+        ctx.fillStyle = '#6E737D';
+        ctx.font = `700 ${Math.round(14 * scale)}px "JetBrains Mono", sans-serif`;
+        ctx.fillText(lbl, x + i * cellW + 10 * scale, y + 20 * scale);
+      });
+
+      let dayNum = 1;
+      for (let r = 0; r < totalRows; r++) {
+        for (let c = 0; c < 7; c++) {
+          const idx = r * 7 + c;
+          const cx = x + c * cellW;
+          const cy = y + headerH + r * cellH;
+
+          ctx.strokeStyle = '#DFDDD6';
+          ctx.lineWidth = 1 * scale;
+          ctx.strokeRect(cx, cy, cellW, cellH);
+
+          if (idx >= startWeekday && dayNum <= daysInMonth) {
+            const dStr = `${yearStr}-${monthStr}-${String(dayNum).padStart(2, '0')}`;
+            const isToday = dStr === realTodayStr;
+
+            if (isToday) {
+              ctx.fillStyle = 'rgba(235, 241, 239, 0.85)';
+              ctx.fillRect(cx + 1, cy + 1, cellW - 2, cellH - 2);
+            }
+
+            ctx.fillStyle = isToday ? '#4A6B62' : '#26292E';
+            ctx.font = `700 ${Math.round(15 * scale)}px "JetBrains Mono", sans-serif`;
+            ctx.fillText(String(dayNum), cx + 10 * scale, cy + 22 * scale);
+
+            const entries = appData.entries.filter(e => e.date === dStr);
+            let ey = cy + 32 * scale;
+            entries.forEach(ent => {
+              if (ey > cy + cellH - 22 * scale) return;
+              const cat = getCategoryById(ent.categoryId);
+              ctx.fillStyle = cat.color;
+              drawRoundRect(ctx, cx + 6 * scale, ey, cellW - 12 * scale, 18 * scale, 4 * scale);
+              ctx.fill();
+
+              ctx.fillStyle = cat.text;
+              ctx.font = `600 ${Math.round(11 * scale)}px "Inter", "Noto Sans TC", sans-serif`;
+              drawClippedText(ctx, ent.title, cx + 10 * scale, ey + 13 * scale, cellW - 20 * scale);
+              ey += 22 * scale;
+            });
+
+            dayNum++;
+          }
+        }
+      }
+    }
+
+    function downloadRenderedImage() {
+      const canvas = document.getElementById('export-canvas');
+      const mime = exportConfig.format === 'jpeg' ? 'image/jpeg' : 'image/png';
+      const ext = exportConfig.format === 'jpeg' ? 'jpg' : 'png';
+      const dataUrl = canvas.toDataURL(mime, exportConfig.quality);
+
+      const link = document.createElement('a');
+      link.download = `bujo-${exportConfig.viewType}-${uiState.selectedDate}.${ext}`;
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast(`已匯出 ${ext.toUpperCase()} 圖片 (${exportConfig.width}×${exportConfig.height})`);
+    }
+
+    /**
+     * ============================================================================
+     * 8. MARKDOWN & JSON DATA PORTABILITY
+     * ============================================================================
+     */
+    function copyCurrentViewAsMarkdown() {
+      const dateStr = uiState.selectedDate;
+      const entries = appData.entries.filter(e => e.date === dateStr);
+      const blocks = entries.filter(e => e.type === 'block').sort((a, b) => timeToMinutes(a.startTime) - timeToMinutes(b.startTime));
+      const logs = entries.filter(e => e.type === 'log');
+
+      let md = `## ${formatDisplayDate(dateStr)} (${dateStr})\n\n### 時間軸 Time Blocks\n`;
+      if (blocks.length === 0) md += `- （無固定時間塊）\n`;
+      blocks.forEach(b => {
+        const box = b.signifier === 'done' ? '[x]' : '[ ]';
+        const cat = getCategoryById(b.categoryId);
+        md += `- ${box} \`${b.startTime}-${b.endTime}\` **${b.title}** (${cat.name})\n`;
+      });
+
+      md += `\n### BuJo 任務與筆記\n`;
+      if (logs.length === 0) md += `- （無項目）\n`;
+      logs.forEach(l => {
+        const prefix = l.signifier === 'done' ? '- [x]' : l.signifier === 'note' ? '-' : '- [ ]';
+        const migratedTag = l.signifier === 'migrated' ? ' *(> 已順延)*' : '';
+        md += `${prefix} ${l.starred ? '★ ' : ''}${l.title}${migratedTag}\n`;
+      });
+
+      // Use textarea + execCommand('copy') for reliable clipboard copy inside sandboxed frames
+      const ta = document.createElement('textarea');
+      ta.value = md;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製 Markdown 到剪貼簿！');
+      } catch (err) {
+        showToast('複製失敗，請手動備份', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function exportJsonBackup() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `bujo-timetable-backup-${realTodayStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已下載 JSON 完整備份');
+    }
+
+    function importJsonBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!imported.entries || !imported.categories) {
+            throw new Error('Invalid format');
+          }
+          appData = imported;
+          saveState();
+          renderApp();
+          showToast('成功還原備份資料！');
+        } catch (err) {
+          showToast('JSON 檔案格式不正確', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    /**
+     * ============================================================================
+     * 9. INITIALIZE APPLICATION ON WINDOW LOAD
+     * ============================================================================
+     */
+    window.onload = function() {
+      syncWithRealClock(true);
+      renderApp();
+    };
+  </script>
+</body>
+</html>
+```
