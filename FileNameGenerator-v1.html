@@ -4,1570 +4,1456 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>檔名產生器 (File Name Generator)</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
-          },
-          colors: {
-            canvas: '#F5F7FA',
-            surface: '#FFFFFF',
-            border: '#E2E8F0',
-            ink: '#1E293B',
-            muted: '#64748B',
-            brand: '#2563EB',
-            'brand-hover': '#1D4ED8',
-          }
-        }
-      }
-    };
-  </script>
   <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang HK", "Microsoft JhengHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
     body {
-      background-color: #F5F7FA;
-      color: #1E293B;
-      -webkit-font-smoothing: antialiased;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 48px;
     }
-    /* Custom subtle scrollbar */
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
-    .mono-preview {
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 1.05rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--primary);
+    }
+
+    nav.tabs {
+      display: flex;
+      gap: 6px;
+      background: var(--surface-subtle);
+      padding: 4px;
+      border-radius: 8px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.9rem;
+      padding: 6px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: var(--shadow);
+    }
+
+    main {
+      max-width: 1200px;
+      margin: 24px auto;
+      padding: 0 20px;
+    }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .generator-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .generator-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .field-group { margin-bottom: 14px; }
+
+    label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--text);
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+    }
+
+    .badge-fixed { background: #e2e8f0; color: #334155; }
+    .badge-select { background: var(--primary-soft); color: var(--primary); }
+    .badge-date { background: var(--success-soft); color: var(--success); }
+    .badge-seq { background: var(--warning-soft); color: var(--warning); }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.92rem;
+      font-family: var(--font-sans);
+      color: var(--text);
+      background: var(--surface);
+      transition: border-color 0.15s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    input:disabled {
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    .inline-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover { background: var(--surface-subtle); }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger {
+      color: var(--danger);
+      border-color: #fecaca;
+      background: var(--danger-soft);
+    }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+
+    .preview-box {
+      background: var(--surface-subtle);
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 1rem;
       word-break: break-all;
-      overflow-wrap: anywhere;
+      margin-bottom: 12px;
     }
+
+    .warning-banner {
+      background: var(--warning-soft);
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      border-radius: 7px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .actions-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .filter-bar input { flex: 1; min-width: 160px; }
+    .filter-bar select { width: auto; min-width: 140px; }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 520px;
+      overflow-y: auto;
+    }
+
+    .history-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: var(--surface);
+    }
+
+    .history-filename {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 600;
+      word-break: break-all;
+      margin-bottom: 6px;
+    }
+
+    .history-meta {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .history-note {
+      font-size: 0.82rem;
+      color: #334155;
+      background: var(--surface-subtle);
+      padding: 5px 8px;
+      border-radius: 5px;
+      margin-bottom: 8px;
+    }
+
+    .tpl-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .tpl-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .field-row {
+      display: grid;
+      grid-template-columns: 1.2fr 0.9fr 1.6fr auto;
+      gap: 8px;
+      align-items: start;
+      padding: 10px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+
+    @media (max-width: 720px) {
+      .field-row { grid-template-columns: 1fr; }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      z-index: 100;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 28px 12px;
+      font-size: 0.9rem;
+    }
+
+    .helper { font-size: 0.78rem; color: var(--text-muted); margin-top: 4px; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col font-sans text-ink">
+<body>
 
-  <!-- Top Navigation Header -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-border">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-      <!-- Brand -->
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-brand/10 text-brand flex items-center justify-center shrink-0">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-            <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-6 4h4" />
-          </svg>
-        </div>
-        <div class="truncate">
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-ink truncate">檔名產生器</h1>
-          <p class="text-[11px] text-muted hidden sm:block">標準化檔案命名與紀錄工作台</p>
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      檔名產生器 (File Name Generator)
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="generator">產生器</button>
+      <button class="tab-btn" data-tab="templates">Template 管理</button>
+      <button class="tab-btn" data-tab="backup">匯出／備份</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- VIEW 1: GENERATOR + HISTORY -->
+  <section id="view-generator" class="view active">
+    <div class="generator-grid">
+      <!-- Left: Form -->
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span>1. 選擇文件類型</span>
+            <span id="tplMetaBadge" class="badge">分隔符: _</span>
+          </div>
+          <div class="field-group">
+            <select id="activeTemplateSelect"></select>
+          </div>
+          <div id="dynamicFieldsContainer"></div>
+
+          <div class="field-group">
+            <label for="entryNote">備註（只存於紀錄，唔會放入檔名）</label>
+            <input type="text" id="entryNote" placeholder="例如：交俾 Will sir 簽核 / 待補發票" />
+          </div>
+
+          <div class="field-group" style="display:flex; align-items:center; gap:8px; margin-bottom:0;">
+            <input type="checkbox" id="includeExtToggle" checked style="width:auto;" />
+            <label for="includeExtToggle" style="margin:0; font-weight:500;">包含副檔名</label>
+            <input type="text" id="extOverride" style="width:90px; padding:4px 8px;" placeholder=".pdf" />
+          </div>
         </div>
       </div>
 
-      <!-- Navigation Tabs -->
-      <nav class="flex items-center bg-canvas p-1 rounded-xl border border-border shrink-0" role="tablist">
-        <button data-tab="generator" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-white text-brand shadow-sm">
-          產生器
-        </button>
-        <button data-tab="templates" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-muted hover:text-ink">
-          Template 管理
-        </button>
-        <button data-tab="backup" class="nav-tab px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-muted hover:text-ink">
-          匯出／備份
-        </button>
-      </nav>
+      <!-- Right: Preview + History -->
+      <div>
+        <div class="card">
+          <div class="card-title">
+            <span>2. 即時預覽與複製</span>
+            <span id="charCountBadge" class="badge">0 字元</span>
+          </div>
+
+          <div id="previewBox" class="preview-box"></div>
+
+          <div id="illegalWarning" class="warning-banner" style="display:none;">
+            <span id="illegalWarningText">偵測到檔名非法字元</span>
+            <button type="button" class="btn btn-sm" id="sanitizeBtn">一鍵清理</button>
+          </div>
+
+          <div class="actions-row">
+            <button type="button" class="btn btn-primary" id="copyNameBtn">複製檔名</button>
+            <button type="button" class="btn" id="copyAndSaveBtn">複製並儲存紀錄</button>
+            <button type="button" class="btn" id="copyTsvBtn">複製 TSV（貼 Excel）</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>3. 過往紀錄 (<span id="historyCount">0</span>)</span>
+          </div>
+
+          <div class="filter-bar">
+            <input type="text" id="searchHistory" placeholder="搜尋檔名、類型或備註…" />
+            <select id="filterTemplate"></select>
+          </div>
+
+          <div id="historyList" class="history-list"></div>
+        </div>
+      </div>
     </div>
-  </header>
+  </section>
 
-  <!-- Main Content -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+  <!-- VIEW 2: TEMPLATES -->
+  <section id="view-templates" class="view">
+    <div class="card">
+      <div class="card-title">
+        <span>已建立嘅 Templates</span>
+        <button type="button" class="btn btn-primary btn-sm" id="newTemplateBtn">＋ 新增 Template</button>
+      </div>
+      <div id="templateCardsGrid" class="tpl-grid"></div>
+    </div>
 
-    <!-- ===================== TAB 1: GENERATOR ===================== -->
-    <section id="view-generator" class="tab-view grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div class="card" id="templateEditorCard" style="display:none;">
+      <div class="card-title">
+        <span id="editorTitle">編輯 Template</span>
+        <button type="button" class="btn btn-sm" id="closeEditorBtn">取消</button>
+      </div>
 
-      <!-- Left Column: Template Selector & Dynamic Form -->
-      <div class="lg:col-span-5 bg-white rounded-2xl border border-border shadow-sm p-5 sm:p-6 space-y-5">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-sm font-semibold uppercase tracking-wider text-muted">1. 選擇文件類型</h2>
-          <span id="gen-separator-badge" class="text-xs font-mono px-2 py-0.5 rounded-md bg-canvas text-muted border border-border">分隔符: _</span>
+      <div class="inline-row" style="margin-bottom:14px; flex-wrap:wrap;">
+        <div style="flex:2; min-width:200px;">
+          <label for="tplNameInput">Template 名稱</label>
+          <input type="text" id="tplNameInput" placeholder="例如：採購單 (PO)" />
         </div>
-
-        <div>
-          <label for="template-select" class="sr-only">文件類型 Template</label>
-          <select id="template-select" class="w-full rounded-xl border border-border bg-white px-3.5 py-2.5 text-sm font-medium text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition"></select>
-        </div>
-
-        <hr class="border-border" />
-
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold uppercase tracking-wider text-muted">2. 填寫命名欄位</h2>
-          <button id="btn-reset-form" type="button" class="text-xs text-muted hover:text-brand font-medium transition">重設欄位</button>
-        </div>
-
-        <!-- Dynamic Fields Container -->
-        <div id="dynamic-form-fields" class="space-y-4"></div>
-
-        <!-- Extension Selector -->
-        <div class="pt-2 border-t border-border">
-          <label for="ext-select" class="block text-xs font-semibold text-ink mb-1.5">副檔名 (Extension)</label>
-          <select id="ext-select" class="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition">
-            <option value="">（無副檔名）</option>
-            <option value=".pdf">.pdf</option>
-            <option value=".docx">.docx</option>
-            <option value=".xlsx">.xlsx</option>
-            <option value=".pptx">.pptx</option>
-            <option value=".csv">.csv</option>
-            <option value=".txt">.txt</option>
-            <option value=".wav">.wav</option>
-            <option value=".mp3">.mp3</option>
-            <option value=".zip">.zip</option>
-            <option value=".png">.png</option>
-            <option value=".jpg">.jpg</option>
+        <div style="flex:1; min-width:160px;">
+          <label for="tplSepSelect">分隔符號</label>
+          <select id="tplSepSelect">
+            <option value="">無 (沒有分隔符號)</option>
+            <option value="_">底線 _</option>
+            <option value="-">連字號 -</option>
+            <option value=" ">空格 (Space)</option>
+            <option value=".">點號 .</option>
           </select>
         </div>
-
-        <!-- Optional Note -->
-        <div>
-          <label for="gen-note" class="block text-xs font-semibold text-ink mb-1.5">備註 (選填，會隨紀錄儲存)</label>
-          <input id="gen-note" type="text" placeholder="例如：已交 Finance 審批 / 最終混音版本" class="w-full rounded-xl border border-border bg-white px-3 py-2 text-sm text-ink placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition" />
+        <div style="flex:1; min-width:120px;">
+          <label for="tplExtInput">預設副檔名</label>
+          <input type="text" id="tplExtInput" placeholder=".pdf" />
         </div>
       </div>
 
-      <!-- Right Column: Live Preview + History -->
-      <div class="lg:col-span-7 space-y-6">
-
-        <!-- Live Preview Card -->
-        <div class="bg-white rounded-2xl border border-border shadow-sm p-5 sm:p-6 space-y-4">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-xs font-semibold uppercase tracking-wider text-muted">即時檔名預覽</span>
-            <span id="char-count-badge" class="text-xs font-mono text-muted">0 字元</span>
-          </div>
-
-          <!-- Preview Box -->
-          <div id="preview-box" class="rounded-xl bg-canvas border border-border p-4 sm:p-5 flex items-center justify-between gap-3">
-            <div id="live-preview-text" class="font-mono text-base sm:text-xl font-semibold text-ink mono-preview select-all"></div>
-          </div>
-
-          <!-- Illegal Character Warning -->
-          <div id="illegal-warning" class="hidden rounded-xl bg-red-50 border border-red-200 px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
-            <div class="flex items-center gap-2 text-xs sm:text-sm text-red-700">
-              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
-              </svg>
-              <span>偵測到系統非法字元：<strong id="illegal-chars-list" class="font-mono"></strong></span>
-            </div>
-            <button id="btn-sanitize" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-red-600 text-white hover:bg-red-700 transition">
-              自動清理非法字元
-            </button>
-          </div>
-
-          <!-- Action Buttons -->
-          <div class="flex flex-wrap items-center gap-2.5 pt-1">
-            <button id="btn-copy-only" type="button" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold shadow-sm transition active:scale-[0.98]">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
-              </svg>
-              複製檔名
-            </button>
-            <button id="btn-copy-save" type="button" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition active:scale-[0.98]">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-              </svg>
-              複製並儲存紀錄
-            </button>
-            <button id="btn-copy-tsv" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-border hover:bg-canvas text-ink text-sm font-medium transition active:scale-[0.98]" title="以 Tab 分隔複製，方便貼入 Excel">
-              <svg class="w-4 h-4 text-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-              </svg>
-              複製表格列 (TSV)
-            </button>
-          </div>
-        </div>
-
-        <!-- History Card -->
-        <div class="bg-white rounded-2xl border border-border shadow-sm p-5 sm:p-6 space-y-4">
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2">
-              <h2 class="text-sm font-semibold text-ink">過往命名紀錄</h2>
-              <span id="history-count-badge" class="text-xs font-medium px-2 py-0.5 rounded-full bg-canvas text-muted border border-border">0</span>
-            </div>
-          </div>
-
-          <!-- Search & Filter -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div class="sm:col-span-2 relative">
-              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <circle cx="11" cy="11" r="8"></circle>
-                <path stroke-linecap="round" d="M21 21l-4.35-4.35"></path>
-              </svg>
-              <input id="history-search" type="search" placeholder="搜尋檔名、備註或內容..." class="w-full rounded-xl border border-border bg-canvas/50 pl-9 pr-3 py-2 text-sm text-ink placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand focus:bg-white transition" />
-            </div>
-            <select id="history-filter" class="rounded-xl border border-border bg-white px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition">
-              <option value="all">所有類型</option>
-            </select>
-          </div>
-
-          <!-- History List -->
-          <div id="history-list" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
-        </div>
+      <div class="card-title" style="margin-top:8px;">
+        <span>欄位積木 (Tokens)</span>
+        <button type="button" class="btn btn-sm" id="addFieldRowBtn">＋ 新增欄位</button>
       </div>
-    </section>
+      <div id="editorFieldsList"></div>
 
-    <!-- ===================== TAB 2: TEMPLATE MANAGER ===================== -->
-    <section id="view-templates" class="tab-view hidden space-y-6">
-      <div class="flex items-center justify-between gap-4 flex-wrap">
-        <div>
-          <h2 class="text-lg font-bold text-ink">Template 管理</h2>
-          <p class="text-sm text-muted">自訂每種文件類型嘅固定字眼、選項清單與分隔符。改動唔會影響已儲存嘅舊紀錄。</p>
-        </div>
-        <button id="btn-new-template" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold shadow-sm transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          新增 Template
-        </button>
-      </div>
-
-      <div id="templates-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-    </section>
-
-    <!-- ===================== TAB 3: BACKUP / EXPORT ===================== -->
-    <section id="view-backup" class="tab-view hidden max-w-3xl mx-auto space-y-5">
-      <div>
-        <h2 class="text-lg font-bold text-ink">匯出與備份</h2>
-        <p class="text-sm text-muted">所有資料均儲存於你嘅瀏覽器 (localStorage)，建議定期匯出備份以防遺失。</p>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <!-- JSON Export -->
-        <div class="bg-white rounded-2xl border border-border shadow-sm p-5 flex flex-col justify-between gap-4">
-          <div class="space-y-1.5">
-            <h3 class="text-sm font-bold text-ink">匯出 JSON 完整備份</h3>
-            <p class="text-xs text-muted leading-relaxed">包含所有 Template 設定及歷史命名紀錄，方便日後還原或轉移至另一部電腦。</p>
-          </div>
-          <button id="btn-export-json" type="button" class="w-full py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold transition">
-            下載 JSON 備份
-          </button>
-        </div>
-
-        <!-- JSON Import -->
-        <div class="bg-white rounded-2xl border border-border shadow-sm p-5 flex flex-col justify-between gap-4">
-          <div class="space-y-1.5">
-            <h3 class="text-sm font-bold text-ink">匯入 JSON 備份</h3>
-            <p class="text-xs text-muted leading-relaxed">讀取之前下載嘅備份檔案並還原／合併至現有資料。</p>
-          </div>
-          <label class="w-full py-2.5 rounded-xl bg-white border border-border hover:bg-canvas text-ink text-sm font-semibold text-center cursor-pointer transition">
-            選擇 JSON 檔案
-            <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
-          </label>
-        </div>
-
-        <!-- CSV Export -->
-        <div class="bg-white rounded-2xl border border-border shadow-sm p-5 flex flex-col justify-between gap-4">
-          <div class="space-y-1.5">
-            <h3 class="text-sm font-bold text-ink">匯出歷史紀錄 CSV</h3>
-            <p class="text-xs text-muted leading-relaxed">已附帶 UTF-8 BOM 編碼，直接用 Excel 開啟繁體中文亦唔會變亂碼。</p>
-          </div>
-          <button id="btn-export-csv" type="button" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition">
-            下載 CSV 報表
-          </button>
-        </div>
-
-        <!-- Reset Data -->
-        <div class="bg-white rounded-2xl border border-red-100 shadow-sm p-5 flex flex-col justify-between gap-4">
-          <div class="space-y-1.5">
-            <h3 class="text-sm font-bold text-red-600">重設至預設示範資料</h3>
-            <p class="text-xs text-muted leading-relaxed">清除現有所有 Template 與紀錄，還原為系統最初嘅示範資料。</p>
-          </div>
-          <button id="btn-reset-all" type="button" class="w-full py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-sm font-semibold border border-red-200 transition">
-            重設全部資料
-          </button>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- ===================== MODAL: EDIT HISTORY RECORD ===================== -->
-  <div id="edit-history-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-    <div class="bg-white rounded-2xl border border-border shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-4 border-b border-border flex items-center justify-between">
-        <div>
-          <h3 class="text-base font-bold text-ink">編輯命名紀錄</h3>
-          <p id="edit-history-subtitle" class="text-xs text-muted"></p>
-        </div>
-        <button id="close-edit-history" type="button" class="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-canvas transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
-      <div class="p-5 overflow-y-auto space-y-4">
-        <div class="rounded-xl bg-canvas border border-border p-3">
-          <div class="text-[11px] font-semibold text-muted mb-1">更新後檔名預覽</div>
-          <div id="edit-history-preview" class="font-mono text-sm font-semibold text-brand mono-preview"></div>
-        </div>
-        <div id="edit-history-fields" class="space-y-3"></div>
-        <div>
-          <label for="edit-history-note" class="block text-xs font-semibold text-ink mb-1">備註</label>
-          <input id="edit-history-note" type="text" class="w-full rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand" />
-        </div>
-      </div>
-      <div class="px-5 py-4 border-t border-border bg-canvas/50 flex flex-wrap items-center justify-end gap-2">
-        <button id="btn-save-revision" type="button" class="px-4 py-2 rounded-xl bg-white border border-border hover:bg-canvas text-ink text-sm font-medium transition">
-          另存為修訂版
-        </button>
-        <button id="btn-overwrite-history" type="button" class="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold transition">
-          覆蓋原紀錄
-        </button>
+      <div class="actions-row" style="margin-top:16px;">
+        <button type="button" class="btn btn-primary" id="saveTemplateBtn">儲存 Template</button>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- ===================== MODAL: TEMPLATE EDITOR ===================== -->
-  <div id="template-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-    <div class="bg-white rounded-2xl border border-border shadow-xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-4 border-b border-border flex items-center justify-between">
-        <h3 id="tpl-modal-title" class="text-base font-bold text-ink">新增 Template</h3>
-        <button id="close-tpl-modal" type="button" class="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-canvas transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
-      <div class="p-5 overflow-y-auto space-y-5">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="sm:col-span-1">
-            <label for="tpl-name" class="block text-xs font-semibold text-ink mb-1">Template 名稱</label>
-            <input id="tpl-name" type="text" placeholder="例如：採購單 (PO)" class="w-full rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand" />
-          </div>
-          <div>
-            <label for="tpl-sep" class="block text-xs font-semibold text-ink mb-1">分隔符</label>
-            <select id="tpl-sep" class="w-full rounded-xl border border-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand">
-              <option value="_">底線 ( _ )</option>
-              <option value="-">連字號 ( - )</option>
-              <option value=" ">空格 ( Space )</option>
-              <option value="">無 (沒有分隔符號)</option>
-            </select>
-          </div>
-          <div>
-            <label for="tpl-ext" class="block text-xs font-semibold text-ink mb-1">預設副檔名</label>
-            <select id="tpl-ext" class="w-full rounded-xl border border-border px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand">
-              <option value="">（無）</option>
-              <option value=".pdf">.pdf</option>
-              <option value=".docx">.docx</option>
-              <option value=".xlsx">.xlsx</option>
-              <option value=".pptx">.pptx</option>
-              <option value=".csv">.csv</option>
-              <option value=".txt">.txt</option>
-              <option value=".wav">.wav</option>
-              <option value=".mp3">.mp3</option>
-              <option value=".zip">.zip</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <h4 class="text-xs font-bold uppercase tracking-wider text-muted">欄位結構 (Tokens)</h4>
-            <button id="btn-add-token" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-brand/10 text-brand hover:bg-brand/20 transition">
-              + 新增欄位
-            </button>
-          </div>
-          <div id="tpl-tokens-list" class="space-y-2.5"></div>
-        </div>
-      </div>
-      <div class="px-5 py-4 border-t border-border bg-canvas/50 flex justify-end gap-2">
-        <button id="btn-cancel-tpl" type="button" class="px-4 py-2 rounded-xl bg-white border border-border hover:bg-canvas text-ink text-sm font-medium transition">取消</button>
-        <button id="btn-save-tpl" type="button" class="px-5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold transition">儲存 Template</button>
+  <!-- VIEW 3: BACKUP -->
+  <section id="view-backup" class="view">
+    <div class="card">
+      <div class="card-title">JSON 完整備份與還原</div>
+      <p class="helper" style="margin-bottom:12px;">
+        所有 Templates 同過往紀錄都儲存喺你瀏覽器嘅 <code>localStorage</code>。建議定期匯出 JSON 留底，換電腦或清瀏覽器資料都唔會唔見。
+      </p>
+      <div class="actions-row">
+        <button type="button" class="btn btn-primary" id="exportJsonBtn">匯出 JSON 備份</button>
+        <label class="btn" style="margin:0; cursor:pointer;">
+          匯入 JSON 還原
+          <input type="file" id="importJsonInput" accept="application/json" style="display:none;" />
+        </label>
       </div>
     </div>
-  </div>
 
-  <!-- ===================== CONFIRM MODAL (NO alert/confirm) ===================== -->
-  <div id="confirm-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
-    <div class="bg-white rounded-2xl border border-border shadow-xl w-full max-w-sm p-5 space-y-4">
-      <h3 id="confirm-title" class="text-base font-bold text-ink">確認操作</h3>
-      <p id="confirm-message" class="text-sm text-muted leading-relaxed"></p>
-      <div class="flex justify-end gap-2 pt-1">
-        <button id="confirm-cancel" type="button" class="px-4 py-2 rounded-xl bg-white border border-border hover:bg-canvas text-ink text-sm font-medium transition">取消</button>
-        <button id="confirm-ok" type="button" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition">確定</button>
-      </div>
+    <div class="card">
+      <div class="card-title">匯出 CSV（Excel 相容）</div>
+      <p class="helper" style="margin-bottom:12px;">
+        內建 UTF-8 BOM，直接用 Microsoft Excel 打開中文唔會變亂碼。
+      </p>
+      <button type="button" class="btn" id="exportCsvBtn">下載紀錄 CSV</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="color:var(--danger);">重置資料</div>
+      <p class="helper" style="margin-bottom:12px;">
+        會清空自訂資料並還原成預設 3 個範例 Template（採購單、付款指示、會議紀錄）。
+      </p>
+      <button type="button" class="btn btn-danger" id="resetDataBtn">還原預設設定</button>
+    </div>
+  </section>
+</main>
+
+<!-- EDIT HISTORY MODAL -->
+<div id="editModalBackdrop" class="modal-backdrop">
+  <div class="modal">
+    <div class="card-title">
+      <span>編輯過往紀錄</span>
+      <button type="button" class="btn btn-sm" id="closeEditModalBtn">關閉</button>
+    </div>
+    <div id="editModalFields"></div>
+    <div class="field-group">
+      <label for="editNoteInput">備註</label>
+      <input type="text" id="editNoteInput" />
+    </div>
+    <div class="field-group">
+      <label>更新後檔名預覽</label>
+      <div id="editPreviewBox" class="preview-box" style="margin-bottom:6px; font-size:0.9rem;"></div>
+    </div>
+    <div class="actions-row" style="justify-content:flex-end;">
+      <button type="button" class="btn" id="saveAsRevisionBtn">另存為修訂版</button>
+      <button type="button" class="btn btn-primary" id="overwriteEntryBtn">覆蓋原紀錄</button>
     </div>
   </div>
+</div>
 
-  <!-- Toast Notification -->
-  <div id="toast-container" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+<div id="toast" class="toast">已複製</div>
 
-  <script>
-    (() => {
-      const STORAGE_KEYS = {
-        templates: 'fng_templates_v1',
-        history: 'fng_history_v1',
-      };
+<script>
+  const STORAGE_KEY = 'fname_gen_v1';
+  const ILLEGAL_REGEX = /[\\/:*?"<>|]/g;
 
-      const ILLEGAL_CHARS_REGEX = /[\\/:*?"<>|]/g;
+  const DEFAULT_TEMPLATES = [
+    {
+      id: 'tpl_po',
+      name: '採購單 (PO)',
+      separator: '_',
+      defaultExt: '.pdf',
+      fields: [
+        { id: 'f_prefix', label: '前綴', type: 'fixed', value: 'PO' },
+        { id: 'f_date', label: '日期', type: 'date', format: 'YYYYMMDD' },
+        { id: 'f_dept', label: '部門／類別', type: 'select', options: ['HO', 'GR', 'IT', 'FIN'] },
+        { id: 'f_subject', label: '項目簡稱', type: 'text', placeholder: '例如：Stationery' },
+        { id: 'f_seq', label: '序號', type: 'seq', pad: 2, next: 1 }
+      ]
+    },
+    {
+      id: 'tpl_pay',
+      name: '付款指示 (Payment)',
+      separator: '_',
+      defaultExt: '.pdf',
+      fields: [
+        { id: 'p_prefix', label: '前綴', type: 'fixed', value: 'PAY' },
+        { id: 'p_date', label: '日期', type: 'date', format: 'YYYYMMDD' },
+        { id: 'p_vendor', label: '供應商', type: 'text', placeholder: '例如：ABC_Supplies' },
+        { id: 'p_status', label: '狀態', type: 'select', options: ['Draft', 'Checked', 'Signed'] }
+      ]
+    },
+    {
+      id: 'tpl_min',
+      name: '會議紀錄 (Minutes)',
+      separator: '-',
+      defaultExt: '.docx',
+      fields: [
+        { id: 'm_prefix', label: '類型', type: 'fixed', value: 'MIN' },
+        { id: 'm_date', label: '日期', type: 'date', format: 'YYYY-MM-DD' },
+        { id: 'm_topic', label: '會議主題', type: 'text', placeholder: '例如：WeeklySync' },
+        { id: 'm_ver', label: '版本', type: 'select', options: ['v1', 'v2', 'Final'] }
+      ]
+    }
+  ];
 
-      const getTodayYYYYMMDD = () => {
-        const d = new Date();
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const dd = String(d.getDate()).padStart(2, '0');
-        return `${yyyy}${mm}${dd}`;
-      };
+  let state = {
+    templates: [],
+    history: [],
+    activeTemplateId: '',
+    currentValues: {},
+    customSelectFlags: {}
+  };
 
-      const getTodayISO = () => {
-        const d = new Date();
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const dd = String(d.getDate()).padStart(2, '0');
-        return `${yyyy}-${mm}-${dd}`;
-      };
+  let editingTemplateDraft = null;
+  let editingHistoryId = null;
+  let editModalValues = {};
 
-      const isoToYYYYMMDD = (iso) => (iso ? iso.replace(/-/g, '') : '');
-      const yyyymmddToISO = (str) => {
-        if (!str || str.length !== 8) return getTodayISO();
-        return `${str.slice(0, 4)}-${str.slice(4, 6)}-${str.slice(6, 8)}`;
-      };
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
 
-      const uid = (prefix = 'id') => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  function todayIso() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
 
-      const DEFAULT_TEMPLATES = [
-        {
-          id: 'tpl_po',
-          name: '採購單 (PO)',
-          separator: '_',
-          defaultExt: '.pdf',
-          tokens: [
-            { id: 't_po_1', label: '類型代碼', type: 'fixed', value: 'PO' },
-            { id: 't_po_2', label: '日期', type: 'date', value: '' },
-            { id: 't_po_3', label: '部門', type: 'select', options: ['IT', 'Admin', 'Facility'], allowCustom: true },
-            { id: 't_po_4', label: '供應商／項目', type: 'text', value: '' },
-            { id: 't_po_5', label: '序號', type: 'seq', value: '01', autoInc: true },
-          ],
-        },
-        {
-          id: 'tpl_pay',
-          name: '付款指示 (Payment)',
-          separator: '_',
-          defaultExt: '.pdf',
-          tokens: [
-            { id: 't_pay_1', label: '類型代碼', type: 'fixed', value: 'PAY' },
-            { id: 't_pay_2', label: '付款類別', type: 'select', options: ['INVOICE', 'REIMB', 'DEPOSIT'], allowCustom: false },
-            { id: 't_pay_3', label: '單號／收款人', type: 'text', value: '' },
-            { id: 't_pay_4', label: '日期', type: 'date', value: '' },
-          ],
-        },
-        {
-          id: 'tpl_min',
-          name: '會議紀錄 (Minutes)',
-          separator: '_',
-          defaultExt: '.docx',
-          tokens: [
-            { id: 't_min_1', label: '類型代碼', type: 'fixed', value: 'MIN' },
-            { id: 't_min_2', label: '組別', type: 'select', options: ['GR', 'Team', 'HQ'], allowCustom: true },
-            { id: 't_min_3', label: '會議日期', type: 'date', value: '' },
-            { id: 't_min_4', label: '會議主題', type: 'text', value: '' },
-          ],
-        },
-      ];
+  function formatDateValue(iso, fmt) {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-');
+    if (fmt === 'YYYY-MM-DD') return `${y}-${m}-${d}`;
+    if (fmt === 'DD/MM/YYYY') return `${d}/${m}/${y}`;
+    if (fmt === 'DD.MM.YYYY') return `${d}.${m}.${y}`;
+    if (fmt === 'YYMMDD') return `${y.slice(2)}${m}${d}`;
+    return `${y}${m}${d}`;
+  }
 
-      const DEFAULT_HISTORY = [
-        {
-          id: 'hist_demo_1',
-          templateId: 'tpl_po',
-          templateName: '採購單 (PO)',
-          filename: 'PO_20261223_IT_Monitor-Upgrade_01.pdf',
-          note: 'IT 部門螢幕採購，已交財務部跟進',
-          createdAt: new Date().toISOString(),
-          values: {
-            t_po_1: 'PO',
-            t_po_2: '20261223',
-            t_po_3: 'IT',
-            t_po_4: 'Monitor-Upgrade',
-            t_po_5: '01',
-          },
-          ext: '.pdf',
-          separator: '_',
-          tokensSnapshot: JSON.parse(JSON.stringify(DEFAULT_TEMPLATES[0].tokens)),
-        },
-        {
-          id: 'hist_demo_2',
-          templateId: 'tpl_min',
-          templateName: '會議紀錄 (Minutes)',
-          filename: 'MIN_Team_20261220_Q1-Planning.docx',
-          note: '季度工作檢討與排期',
-          createdAt: new Date(Date.now() - 86400000 * 3).toISOString(),
-          values: {
-            t_min_1: 'MIN',
-            t_min_2: 'Team',
-            t_min_3: '20261220',
-            t_min_4: 'Q1-Planning',
-          },
-          ext: '.docx',
-          separator: '_',
-          tokensSnapshot: JSON.parse(JSON.stringify(DEFAULT_TEMPLATES[2].tokens)),
-        },
-      ];
+  function padSeq(num, pad) {
+    return String(num || 1).padStart(Number(pad) || 2, '0');
+  }
 
-      // App State
-      let state = {
-        templates: [],
-        history: [],
-        activeTemplateId: null,
-        formValues: {},
-        customMode: {}, // tokenId -> boolean
-        editingHistoryId: null,
-        editHistoryValues: {},
-        editHistoryExt: '',
-        editingTemplateId: null,
-        draftTokens: [],
-      };
-      function formatSeparatorLabel(sep) {
-        if (sep === '') return '無';
-        if (sep === ' ') return '空格';
-        return sep;
-      }
+  function formatSeparatorLabel(sep) {
+    if (sep === '') return '無';
+    if (sep === ' ') return '空格';
+    return sep;
+  }
 
-      function assembleFilename(tokens, values, separator, ext) {
-        const sep = separator === undefined || separator === null ? '_' : separator;
-        const parts = tokens
-          .map(tok => (values[tok.id] ?? '').toString().trim())
-          .filter(v => v.length > 0);
-        return parts.join(sep) + (ext || '');
-      }
-
-      function loadData() {
-        try {
-          const savedTpl = localStorage.getItem(STORAGE_KEYS.templates);
-          state.templates = savedTpl ? JSON.parse(savedTpl) : JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
-          if (!Array.isArray(state.templates) || state.templates.length === 0) {
-            state.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
-          }
-        } catch {
-          state.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
-        }
-
-        try {
-          const savedHist = localStorage.getItem(STORAGE_KEYS.history);
-          state.history = savedHist ? JSON.parse(savedHist) : JSON.parse(JSON.stringify(DEFAULT_HISTORY));
-          if (!Array.isArray(state.history)) {
-            state.history = JSON.parse(JSON.stringify(DEFAULT_HISTORY));
-          }
-        } catch {
-          state.history = JSON.parse(JSON.stringify(DEFAULT_HISTORY));
-        }
-
-        if (!state.activeTemplateId || !state.templates.some(x => x.id === state.activeTemplateId)) {
-          state.activeTemplateId = state.templates[0]?.id || null;
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.templates) && parsed.templates.length) {
+          state.templates = parsed.templates;
+          state.history = Array.isArray(parsed.history) ? parsed.history : [];
         }
       }
+    } catch (e) {
+      console.error('Failed to load state', e);
+    }
+    if (!state.templates.length) {
+      state.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
+      state.history = [];
+    }
+    state.activeTemplateId = state.templates[0].id;
+    initCurrentValues();
+  }
 
-      function saveTemplates() {
-        localStorage.setItem(STORAGE_KEYS.templates, JSON.stringify(state.templates));
-      }
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      templates: state.templates,
+      history: state.history
+    }));
+  }
 
-      function saveHistory() {
-        localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(state.history));
-      }
+  function getActiveTemplate() {
+    return state.templates.find(t => t.id === state.activeTemplateId) || state.templates[0];
+  }
 
-      // Toast
-      function showToast(msg, type = 'success') {
-        const container = document.getElementById('toast-container');
-        const el = document.createElement('div');
-        const color = type === 'error'
-          ? 'bg-red-600 text-white'
-          : type === 'info'
-            ? 'bg-slate-800 text-white'
-            : 'bg-slate-900 text-white';
-        el.className = `${color} pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0`;
-        el.textContent = msg;
-        container.appendChild(el);
-        requestAnimationFrame(() => {
-          el.classList.remove('translate-y-2', 'opacity-0');
-        });
-        setTimeout(() => {
-          el.classList.add('translate-y-2', 'opacity-0');
-          setTimeout(() => el.remove(), 300);
-        }, 2600);
-      }
+  function initCurrentValues() {
+    const tpl = getActiveTemplate();
+    state.currentValues = {};
+    state.customSelectFlags = {};
+    if (!tpl) return;
+    tpl.fields.forEach(f => {
+      if (f.type === 'fixed') state.currentValues[f.id] = f.value || '';
+      else if (f.type === 'date') state.currentValues[f.id] = todayIso();
+      else if (f.type === 'select') state.currentValues[f.id] = (f.options && f.options[0]) || '';
+      else if (f.type === 'seq') state.currentValues[f.id] = String(f.next || 1);
+      else state.currentValues[f.id] = '';
+    });
+    document.getElementById('extOverride').value = tpl.defaultExt || '';
+  }
 
-      // Custom Confirm Modal
-      function askConfirm(title, message, onOk) {
-        const modal = document.getElementById('confirm-modal');
-        document.getElementById('confirm-title').textContent = title;
-        document.getElementById('confirm-message').textContent = message;
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
+  function assembleFilename(tpl, values, includeExt, extOverride) {
+    if (!tpl) return '';
+    const parts = tpl.fields.map(f => {
+      const raw = values[f.id] ?? '';
+      if (f.type === 'date') return formatDateValue(raw, f.format);
+      if (f.type === 'seq') return padSeq(raw, f.pad);
+      return String(raw).trim();
+    }).filter(p => p.length > 0);
 
-        const cleanup = () => {
-          modal.classList.add('hidden');
-          modal.classList.remove('flex');
-          document.getElementById('confirm-ok').onclick = null;
-          document.getElementById('confirm-cancel').onclick = null;
-        };
+    const sep = tpl.separator !== undefined && tpl.separator !== null ? tpl.separator : '_';
+    let name = parts.join(sep);
+    if (includeExt) {
+      let ext = (extOverride ?? tpl.defaultExt ?? '').trim();
+      if (ext && !ext.startsWith('.')) ext = '.' + ext;
+      name += ext;
+    }
+    return name;
+  }
 
-        document.getElementById('confirm-cancel').onclick = cleanup;
-        document.getElementById('confirm-ok').onclick = () => {
-          cleanup();
-          onOk();
-        };
-      }
-
-      // Clipboard helper (safe for iframes)
-      function copyText(text, successMsg = '已複製到剪貼簿') {
-        try {
-          const ta = document.createElement('textarea');
-          ta.value = text;
-          ta.style.position = 'fixed';
-          ta.style.left = '-9999px';
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
-          showToast(successMsg);
-        } catch {
-          showToast('複製失敗，請手動選取文字複製', 'error');
+  function renderTabs() {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('view-' + btn.dataset.tab).classList.add('active');
+        if (btn.dataset.tab === 'templates') renderTemplatesView();
+        if (btn.dataset.tab === 'generator') {
+          renderGeneratorSelectors();
+          renderDynamicFields();
+          updatePreview();
+          renderHistory();
         }
-      }
+      });
+    });
+  }
 
-      // Helpers
-      function getActiveTemplate() {
-        return state.templates.find(t => t.id === state.activeTemplateId) || state.templates[0];
-      }
+  function renderGeneratorSelectors() {
+    const sel = document.getElementById('activeTemplateSelect');
+    const filterSel = document.getElementById('filterTemplate');
+    const prevFilter = filterSel.value;
 
-      function computeNextSeq(tpl, tokenId) {
-        const records = state.history.filter(r => r.templateId === tpl.id && r.values && r.values[tokenId]);
-        let maxNum = 0;
-        records.forEach(r => {
-          const n = parseInt(r.values[tokenId], 10);
-          if (!isNaN(n) && n > maxNum) maxNum = n;
-        });
-        return String(maxNum + 1).padStart(2, '0');
-      }
+    sel.innerHTML = state.templates.map(t =>
+      `<option value="${t.id}" ${t.id === state.activeTemplateId ? 'selected' : ''}>${escapeHtml(t.name)}</option>`
+    ).join('');
 
-      function initFormValuesForTemplate(tpl) {
-        state.formValues = {};
-        state.customMode = {};
-        if (!tpl) return;
-        tpl.tokens.forEach(tok => {
-          if (tok.type === 'fixed') {
-            state.formValues[tok.id] = tok.value || '';
-          } else if (tok.type === 'date') {
-            state.formValues[tok.id] = getTodayYYYYMMDD();
-          } else if (tok.type === 'select') {
-            state.formValues[tok.id] = (tok.options && tok.options[0]) ? tok.options[0] : '';
-            state.customMode[tok.id] = false;
-          } else if (tok.type === 'seq') {
-            state.formValues[tok.id] = tok.autoInc !== false ? computeNextSeq(tpl, tok.id) : (tok.value || '01');
-          } else {
-            state.formValues[tok.id] = tok.value || '';
-          }
-        });
-        const extSel = document.getElementById('ext-select');
-        if (extSel) extSel.value = tpl.defaultExt || '';
-      }
+    filterSel.innerHTML = `<option value="ALL">全部類型</option>` + state.templates.map(t =>
+      `<option value="${t.id}">${escapeHtml(t.name)}</option>`
+    ).join('');
+    filterSel.value = prevFilter || 'ALL';
+  }
 
-      function formatDateTime(iso) {
-        const d = new Date(iso);
-        if (isNaN(d.getTime())) return iso;
-        return d.toLocaleString('zh-HK', {
-          year: 'numeric', month: '2-digit', day: '2-digit',
-          hour: '2-digit', minute: '2-digit', hour12: false
-        });
-      }
+  function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
 
-      // Render: Tabs
-      function switchTab(tabName) {
-        document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
-        document.getElementById(`view-${tabName}`).classList.remove('hidden');
-        document.querySelectorAll('.nav-tab').forEach(btn => {
-          if (btn.dataset.tab === tabName) {
-            btn.classList.add('bg-white', 'text-brand', 'shadow-sm');
-            btn.classList.remove('text-muted');
-          } else {
-            btn.classList.remove('bg-white', 'text-brand', 'shadow-sm');
-            btn.classList.add('text-muted');
-          }
-        });
-        if (tabName === 'templates') renderTemplatesGrid();
-        if (tabName === 'generator') renderGenerator();
-      }
+  function renderDynamicFields() {
+    const tpl = getActiveTemplate();
+    const container = document.getElementById('dynamicFieldsContainer');
+    if (!tpl) {
+      container.innerHTML = '<div class="empty-state">未有 Template</div>';
+      return;
+    }
+    const sep = tpl.separator !== undefined && tpl.separator !== null ? tpl.separator : '_';
+    document.getElementById('tplMetaBadge').textContent = `分隔符: ${formatSeparatorLabel(sep)}`;
 
-      // Render: Generator
-      function renderGenerator() {
-        const sel = document.getElementById('template-select');
-        sel.innerHTML = '';
-        state.templates.forEach(tpl => {
-          const opt = document.createElement('option');
-          opt.value = tpl.id;
-          opt.textContent = tpl.name;
-          if (tpl.id === state.activeTemplateId) opt.selected = true;
-          sel.appendChild(opt);
-        });
+    container.innerHTML = '';
+    tpl.fields.forEach(f => {
+      const group = document.createElement('div');
+      group.className = 'field-group';
 
-        const tpl = getActiveTemplate();
-        if (!tpl) return;
+      const typeBadgeMap = {
+        fixed: ['固定', 'badge-fixed'],
+        select: ['選單', 'badge-select'],
+        date: ['日期', 'badge-date'],
+        seq: ['序號', 'badge-seq'],
+        text: ['文字', '']
+      };
+      const [labelText, badgeClass] = typeBadgeMap[f.type] || ['文字', ''];
 
-        document.getElementById('gen-separator-badge').textContent = `分隔符: ${formatSeparatorLabel(tpl.separator)}`;
+      const lbl = document.createElement('label');
+      lbl.innerHTML = `<span>${escapeHtml(f.label)}</span><span class="badge ${badgeClass}">${labelText}</span>`;
+      group.appendChild(lbl);
 
-        renderDynamicFields(tpl);
-        updateLivePreview();
-        renderHistoryFilter();
-        renderHistoryList();
-      }
+      if (f.type === 'fixed') {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.value = f.value || '';
+        inp.disabled = true;
+        group.appendChild(inp);
+      } else if (f.type === 'select') {
+        const isCustom = !!state.customSelectFlags[f.id];
+        const row = document.createElement('div');
+        row.className = 'inline-row';
 
-      function renderDynamicFields(tpl) {
-        const container = document.getElementById('dynamic-form-fields');
-        container.innerHTML = '';
-
-        tpl.tokens.forEach(tok => {
-          const wrap = document.createElement('div');
-          const labelRow = document.createElement('div');
-          labelRow.className = 'flex items-center justify-between mb-1.5';
-
-          const label = document.createElement('label');
-          label.className = 'text-xs font-semibold text-ink';
-          label.textContent = tok.label;
-          labelRow.appendChild(label);
-
-          if (tok.type === 'fixed') {
-            const badge = document.createElement('span');
-            badge.className = 'text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200';
-            badge.textContent = '固定欄位';
-            labelRow.appendChild(badge);
-            wrap.appendChild(labelRow);
-
-            const box = document.createElement('div');
-            box.className = 'w-full rounded-xl border border-border bg-canvas px-3 py-2 text-sm font-mono font-medium text-muted select-none';
-            box.textContent = tok.value || '';
-            wrap.appendChild(box);
-          } else if (tok.type === 'select') {
-            if (tok.allowCustom) {
-              const toggleBtn = document.createElement('button');
-              toggleBtn.type = 'button';
-              toggleBtn.className = 'text-[11px] font-medium text-brand hover:underline';
-              toggleBtn.textContent = state.customMode[tok.id] ? '返回預設選項' : '其他／自訂輸入';
-              toggleBtn.onclick = () => {
-                state.customMode[tok.id] = !state.customMode[tok.id];
-                if (!state.customMode[tok.id]) {
-                  state.formValues[tok.id] = (tok.options && tok.options[0]) ? tok.options[0] : '';
-                } else {
-                  state.formValues[tok.id] = '';
-                }
-                renderDynamicFields(tpl);
-                updateLivePreview();
-              };
-              labelRow.appendChild(toggleBtn);
-            }
-            wrap.appendChild(labelRow);
-
-            if (state.customMode[tok.id]) {
-              const input = document.createElement('input');
-              input.type = 'text';
-              input.value = state.formValues[tok.id] || '';
-              input.placeholder = `輸入自訂${tok.label}...`;
-              input.className = 'w-full rounded-xl border border-border bg-white px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition';
-              input.oninput = (e) => {
-                state.formValues[tok.id] = e.target.value;
-                updateLivePreview();
-              };
-              wrap.appendChild(input);
-            } else {
-              const select = document.createElement('select');
-              select.className = 'w-full rounded-xl border border-border bg-white px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition';
-              (tok.options || []).forEach(optVal => {
-                const o = document.createElement('option');
-                o.value = optVal;
-                o.textContent = optVal;
-                if (state.formValues[tok.id] === optVal) o.selected = true;
-                select.appendChild(o);
-              });
-              select.onchange = (e) => {
-                state.formValues[tok.id] = e.target.value;
-                updateLivePreview();
-              };
-              wrap.appendChild(select);
-            }
-          } else if (tok.type === 'date') {
-            wrap.appendChild(labelRow);
-            const input = document.createElement('input');
-            input.type = 'date';
-            input.value = yyyymmddToISO(state.formValues[tok.id]);
-            input.className = 'w-full rounded-xl border border-border bg-white px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition';
-            input.oninput = (e) => {
-              state.formValues[tok.id] = isoToYYYYMMDD(e.target.value);
-              updateLivePreview();
-            };
-            wrap.appendChild(input);
-          } else if (tok.type === 'seq') {
-            wrap.appendChild(labelRow);
-            const row = document.createElement('div');
-            row.className = 'flex items-center gap-2';
-
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.value = state.formValues[tok.id] || '01';
-            input.className = 'flex-1 rounded-xl border border-border bg-white px-3 py-2 text-sm font-mono text-ink focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition';
-            input.oninput = (e) => {
-              state.formValues[tok.id] = e.target.value;
-              updateLivePreview();
-            };
-
-            const incBtn = document.createElement('button');
-            incBtn.type = 'button';
-            incBtn.className = 'px-3 py-2 rounded-xl bg-canvas border border-border hover:bg-slate-200/70 text-xs font-semibold font-mono text-ink transition';
-            incBtn.textContent = '+1';
-            incBtn.onclick = () => {
-              const curr = parseInt(state.formValues[tok.id], 10);
-              const next = isNaN(curr) ? 1 : curr + 1;
-              const pad = String(state.formValues[tok.id] || '').length >= 2 ? String(state.formValues[tok.id]).length : 2;
-              state.formValues[tok.id] = String(next).padStart(pad, '0');
-              input.value = state.formValues[tok.id];
-              updateLivePreview();
-            };
-
-            row.appendChild(input);
-            row.appendChild(incBtn);
-            wrap.appendChild(row);
-          } else {
-            // text
-            wrap.appendChild(labelRow);
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.value = state.formValues[tok.id] || '';
-            input.placeholder = `輸入${tok.label}...`;
-            input.className = 'w-full rounded-xl border border-border bg-white px-3 py-2 text-sm text-ink placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand transition';
-            input.oninput = (e) => {
-              state.formValues[tok.id] = e.target.value;
-              updateLivePreview();
-            };
-            wrap.appendChild(input);
-          }
-
-          container.appendChild(wrap);
-        });
-      }
-
-      function updateLivePreview() {
-        const tpl = getActiveTemplate();
-        if (!tpl) return;
-        const ext = document.getElementById('ext-select').value;
-        const filename = assembleFilename(tpl.tokens, state.formValues, tpl.separator, ext);
-        const previewEl = document.getElementById('live-preview-text');
-        const previewBox = document.getElementById('preview-box');
-        const warning = document.getElementById('illegal-warning');
-        const charBadge = document.getElementById('char-count-badge');
-
-        previewEl.textContent = filename || '（請輸入欄位內容）';
-        charBadge.textContent = `${filename.length} 字元`;
-
-        const matches = filename.match(ILLEGAL_CHARS_REGEX);
-        if (matches && matches.length > 0) {
-          const unique = [...new Set(matches)].join(' ');
-          document.getElementById('illegal-chars-list').textContent = unique;
-          warning.classList.remove('hidden');
-          previewBox.classList.add('border-red-300', 'bg-red-50/40');
-          previewBox.classList.remove('border-border', 'bg-canvas');
+        if (!isCustom) {
+          const select = document.createElement('select');
+          (f.options || []).forEach(opt => {
+            const o = document.createElement('option');
+            o.value = opt;
+            o.textContent = opt;
+            if (state.currentValues[f.id] === opt) o.selected = true;
+            select.appendChild(o);
+          });
+          select.addEventListener('change', e => {
+            state.currentValues[f.id] = e.target.value;
+            updatePreview();
+          });
+          row.appendChild(select);
         } else {
-          warning.classList.add('hidden');
-          previewBox.classList.remove('border-red-300', 'bg-red-50/40');
-          previewBox.classList.add('border-border', 'bg-canvas');
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.value = state.currentValues[f.id] || '';
+          inp.placeholder = '輸入自訂值';
+          inp.addEventListener('input', e => {
+            state.currentValues[f.id] = e.target.value;
+            updatePreview();
+          });
+          row.appendChild(inp);
         }
-      }
 
-      function sanitizeCurrentForm() {
-        const tpl = getActiveTemplate();
-        if (!tpl) return;
-        tpl.tokens.forEach(tok => {
-          if (tok.type !== 'fixed' && state.formValues[tok.id]) {
-            state.formValues[tok.id] = state.formValues[tok.id].toString().replace(ILLEGAL_CHARS_REGEX, '-').trim();
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'btn btn-sm';
+        toggleBtn.textContent = isCustom ? '返選單' : '自訂';
+        toggleBtn.style.whiteSpace = 'nowrap';
+        toggleBtn.addEventListener('click', () => {
+          state.customSelectFlags[f.id] = !state.customSelectFlags[f.id];
+          if (!state.customSelectFlags[f.id]) {
+            state.currentValues[f.id] = (f.options && f.options[0]) || '';
           }
+          renderDynamicFields();
+          updatePreview();
         });
-        renderDynamicFields(tpl);
-        updateLivePreview();
-        showToast('已自動清理系統非法字元');
+        row.appendChild(toggleBtn);
+        group.appendChild(row);
+      } else if (f.type === 'date') {
+        const inp = document.createElement('input');
+        inp.type = 'date';
+        inp.value = state.currentValues[f.id] || todayIso();
+        inp.addEventListener('input', e => {
+          state.currentValues[f.id] = e.target.value;
+          updatePreview();
+        });
+        group.appendChild(inp);
+      } else if (f.type === 'seq') {
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.min = '1';
+        inp.value = state.currentValues[f.id] || String(f.next || 1);
+        inp.addEventListener('input', e => {
+          state.currentValues[f.id] = e.target.value;
+          updatePreview();
+        });
+        group.appendChild(inp);
+      } else {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.value = state.currentValues[f.id] || '';
+        inp.placeholder = f.placeholder || '輸入文字…';
+        inp.addEventListener('input', e => {
+          state.currentValues[f.id] = e.target.value;
+          updatePreview();
+        });
+        group.appendChild(inp);
       }
 
-      function saveCurrentRecord() {
-        const tpl = getActiveTemplate();
-        if (!tpl) return;
-        const ext = document.getElementById('ext-select').value;
-        const filename = assembleFilename(tpl.tokens, state.formValues, tpl.separator, ext);
-        const note = document.getElementById('gen-note').value.trim();
+      container.appendChild(group);
+    });
+  }
 
-        const record = {
-          id: uid('hist'),
-          templateId: tpl.id,
-          templateName: tpl.name,
-          filename,
-          note,
-          createdAt: new Date().toISOString(),
-          values: JSON.parse(JSON.stringify(state.formValues)),
-          ext,
-          separator: tpl.separator,
-          tokensSnapshot: JSON.parse(JSON.stringify(tpl.tokens)),
-        };
+  function updatePreview() {
+    const tpl = getActiveTemplate();
+    const includeExt = document.getElementById('includeExtToggle').checked;
+    const extOverride = document.getElementById('extOverride').value;
+    const name = assembleFilename(tpl, state.currentValues, includeExt, extOverride);
 
-        state.history.unshift(record);
-        saveHistory();
+    document.getElementById('previewBox').textContent = name || '（尚未有內容）';
+    document.getElementById('charCountBadge').textContent = `${name.length} 字元`;
 
-        // Auto-increment seq tokens for next use
-        tpl.tokens.forEach(tok => {
-          if (tok.type === 'seq' && tok.autoInc !== false) {
-            state.formValues[tok.id] = computeNextSeq(tpl, tok.id);
-          }
-        });
-        document.getElementById('gen-note').value = '';
-        renderDynamicFields(tpl);
-        updateLivePreview();
-        renderHistoryList();
-        return record;
+    const matches = name.match(ILLEGAL_REGEX);
+    const warn = document.getElementById('illegalWarning');
+    if (matches && matches.length) {
+      const unique = [...new Set(matches)].join(' ');
+      document.getElementById('illegalWarningText').textContent = `偵測到非法字元：${unique}（Windows/macOS 唔支援）`;
+      warn.style.display = 'flex';
+    } else {
+      warn.style.display = 'none';
+    }
+    return name;
+  }
+
+  async function copyText(text, successMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(successMsg);
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      showToast(successMsg);
+    }
+  }
+
+  function addHistoryEntry(filename) {
+    const tpl = getActiveTemplate();
+    const note = document.getElementById('entryNote').value.trim();
+    const entry = {
+      id: 'h_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      templateId: tpl.id,
+      templateName: tpl.name,
+      filename,
+      fieldValues: JSON.parse(JSON.stringify(state.currentValues)),
+      includeExt: document.getElementById('includeExtToggle').checked,
+      ext: document.getElementById('extOverride').value.trim(),
+      note,
+      createdAt: new Date().toISOString()
+    };
+    state.history.unshift(entry);
+
+    tpl.fields.forEach(f => {
+      if (f.type === 'seq') {
+        const used = parseInt(state.currentValues[f.id], 10) || (f.next || 1);
+        f.next = used + 1;
+        state.currentValues[f.id] = String(f.next);
       }
+    });
 
-      // Render: History
-      function renderHistoryFilter() {
-        const sel = document.getElementById('history-filter');
-        const current = sel.value;
-        sel.innerHTML = '<option value="all">所有類型</option>';
-        state.templates.forEach(tpl => {
+    document.getElementById('entryNote').value = '';
+    saveData();
+    renderDynamicFields();
+    updatePreview();
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const q = document.getElementById('searchHistory').value.trim().toLowerCase();
+    const tplFilter = document.getElementById('filterTemplate').value;
+
+    const filtered = state.history.filter(item => {
+      if (tplFilter !== 'ALL' && item.templateId !== tplFilter) return false;
+      if (!q) return true;
+      return (
+        (item.filename || '').toLowerCase().includes(q) ||
+        (item.templateName || '').toLowerCase().includes(q) ||
+        (item.note || '').toLowerCase().includes(q)
+      );
+    });
+
+    document.getElementById('historyCount').textContent = filtered.length;
+    const list = document.getElementById('historyList');
+    if (!filtered.length) {
+      list.innerHTML = '<div class="empty-state">暫時未有符合條件嘅紀錄</div>';
+      return;
+    }
+
+    list.innerHTML = filtered.map(item => {
+      const dt = new Date(item.createdAt).toLocaleString('zh-HK', { hour12: false });
+      const revBadge = item.revisedFrom ? `<span class="badge badge-select">修訂版</span>` : '';
+      return `
+        <div class="history-item">
+          <div class="history-filename">${escapeHtml(item.filename)}</div>
+          <div class="history-meta">
+            <span><strong>${escapeHtml(item.templateName)}</strong></span>
+            <span>${dt}</span>
+            ${revBadge}
+          </div>
+          ${item.note ? `<div class="history-note">${escapeHtml(item.note)}</div>` : ''}
+          <div class="actions-row">
+            <button type="button" class="btn btn-sm" onclick="window._copyHist('${item.id}')">複製</button>
+            <button type="button" class="btn btn-sm" onclick="window._editHist('${item.id}')">編輯</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="window._delHist('${item.id}')">刪除</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window._copyHist = id => {
+    const item = state.history.find(h => h.id === id);
+    if (item) copyText(item.filename, '已複製歷史檔名');
+  };
+
+  window._delHist = id => {
+    if (!confirm('確定要刪除呢條紀錄？')) return;
+    state.history = state.history.filter(h => h.id !== id);
+    saveData();
+    renderHistory();
+  };
+
+  window._editHist = id => {
+    const item = state.history.find(h => h.id === id);
+    if (!item) return;
+    const tpl = state.templates.find(t => t.id === item.templateId);
+    if (!tpl) {
+      alert('對應嘅 Template 已經被刪除，只可以複製或刪除紀錄。');
+      return;
+    }
+    editingHistoryId = id;
+    editModalValues = JSON.parse(JSON.stringify(item.fieldValues || {}));
+    document.getElementById('editNoteInput').value = item.note || '';
+
+    const fieldsDiv = document.getElementById('editModalFields');
+    fieldsDiv.innerHTML = '';
+    tpl.fields.forEach(f => {
+      const group = document.createElement('div');
+      group.className = 'field-group';
+      group.innerHTML = `<label>${escapeHtml(f.label)}</label>`;
+
+      if (f.type === 'fixed') {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.value = f.value || '';
+        inp.disabled = true;
+        group.appendChild(inp);
+      } else if (f.type === 'date') {
+        const inp = document.createElement('input');
+        inp.type = 'date';
+        inp.value = editModalValues[f.id] || '';
+        inp.addEventListener('input', e => {
+          editModalValues[f.id] = e.target.value;
+          updateEditModalPreview(tpl, item);
+        });
+        group.appendChild(inp);
+      } else if (f.type === 'seq') {
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.value = editModalValues[f.id] || '1';
+        inp.addEventListener('input', e => {
+          editModalValues[f.id] = e.target.value;
+          updateEditModalPreview(tpl, item);
+        });
+        group.appendChild(inp);
+      } else {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.value = editModalValues[f.id] || '';
+        inp.addEventListener('input', e => {
+          editModalValues[f.id] = e.target.value;
+          updateEditModalPreview(tpl, item);
+        });
+        group.appendChild(inp);
+      }
+      fieldsDiv.appendChild(group);
+    });
+
+    updateEditModalPreview(tpl, item);
+    document.getElementById('editModalBackdrop').classList.add('open');
+  };
+
+  function updateEditModalPreview(tpl, item) {
+    const name = assembleFilename(tpl, editModalValues, item.includeExt !== false, item.ext);
+    document.getElementById('editPreviewBox').textContent = name;
+  }
+
+  function renderTemplatesView() {
+    const grid = document.getElementById('templateCardsGrid');
+    grid.innerHTML = state.templates.map(t => {
+      const sep = t.separator !== undefined && t.separator !== null ? t.separator : '_';
+      const tokens = t.fields.map(f => `<span class="badge">${escapeHtml(f.label)}</span>`).join(' ');
+      return `
+        <div class="tpl-card">
+          <div>
+            <div style="font-weight:700; margin-bottom:4px;">${escapeHtml(t.name)}</div>
+            <div class="helper" style="margin-bottom:8px;">分隔符：${escapeHtml(formatSeparatorLabel(sep))} ｜ 副檔名：${escapeHtml(t.defaultExt || '無')}</div>
+            <div style="display:flex; flex-wrap:wrap; gap:4px;">${tokens}</div>
+          </div>
+          <div class="actions-row">
+            <button type="button" class="btn btn-sm" onclick="window._openTplEditor('${t.id}')">編輯</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="window._delTpl('${t.id}')">刪除</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window._openTplEditor = id => {
+    const tpl = state.templates.find(t => t.id === id);
+    if (!tpl) return;
+    editingTemplateDraft = JSON.parse(JSON.stringify(tpl));
+    openEditorUI('編輯 Template');
+  };
+
+  window._delTpl = id => {
+    if (state.templates.length <= 1) {
+      alert('最少要保留一個 Template。');
+      return;
+    }
+    if (!confirm('確定刪除此 Template？（過往歷史紀錄仍然會保留快照）')) return;
+    state.templates = state.templates.filter(t => t.id !== id);
+    if (state.activeTemplateId === id) {
+      state.activeTemplateId = state.templates[0].id;
+      initCurrentValues();
+    }
+    saveData();
+    renderTemplatesView();
+  };
+
+  function openEditorUI(title) {
+    document.getElementById('editorTitle').textContent = title;
+    document.getElementById('tplNameInput').value = editingTemplateDraft.name;
+    document.getElementById('tplSepSelect').value =
+      editingTemplateDraft.separator !== undefined && editingTemplateDraft.separator !== null
+        ? editingTemplateDraft.separator
+        : '_';
+    document.getElementById('tplExtInput').value = editingTemplateDraft.defaultExt || '';
+    renderEditorFields();
+    document.getElementById('templateEditorCard').style.display = 'block';
+    document.getElementById('templateEditorCard').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function renderEditorFields() {
+    const container = document.getElementById('editorFieldsList');
+    container.innerHTML = '';
+    editingTemplateDraft.fields.forEach((f, idx) => {
+      const row = document.createElement('div');
+      row.className = 'field-row';
+
+      const lblInput = document.createElement('input');
+      lblInput.type = 'text';
+      lblInput.value = f.label;
+      lblInput.placeholder = '欄位名稱';
+      lblInput.addEventListener('input', e => f.label = e.target.value);
+
+      const typeSel = document.createElement('select');
+      [
+        ['fixed', '固定文字'],
+        ['select', '下拉選單'],
+        ['text', '自由文字'],
+        ['date', '日期'],
+        ['seq', '自動序號']
+      ].forEach(([val, txt]) => {
+        const o = document.createElement('option');
+        o.value = val; o.textContent = txt;
+        if (f.type === val) o.selected = true;
+        typeSel.appendChild(o);
+      });
+      typeSel.addEventListener('change', e => {
+        f.type = e.target.value;
+        if (f.type === 'select' && !f.options) f.options = ['Option1', 'Option2'];
+        if (f.type === 'date' && !f.format) f.format = 'YYYYMMDD';
+        if (f.type === 'seq') { f.pad = f.pad || 2; f.next = f.next || 1; }
+        renderEditorFields();
+      });
+
+      const cfgDiv = document.createElement('div');
+      if (f.type === 'fixed') {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.value = f.value || '';
+        inp.placeholder = '固定內容（例如 PO）';
+        inp.addEventListener('input', e => f.value = e.target.value);
+        cfgDiv.appendChild(inp);
+      } else if (f.type === 'select') {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.value = (f.options || []).join(', ');
+        inp.placeholder = '用逗號分隔選項：HO, GR, IT';
+        inp.addEventListener('input', e => {
+          f.options = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
+        });
+        cfgDiv.appendChild(inp);
+      } else if (f.type === 'date') {
+        const sel = document.createElement('select');
+        ['YYYYMMDD', 'YYYY-MM-DD', 'DD/MM/YYYY', 'DD.MM.YYYY', 'YYMMDD'].forEach(fmt => {
           const o = document.createElement('option');
-          o.value = tpl.id;
-          o.textContent = tpl.name;
+          o.value = fmt; o.textContent = fmt;
+          if (f.format === fmt) o.selected = true;
           sel.appendChild(o);
         });
-        if ([...sel.options].some(o => o.value === current)) sel.value = current;
+        sel.addEventListener('change', e => f.format = e.target.value);
+        cfgDiv.appendChild(sel);
+      } else if (f.type === 'seq') {
+        const wrap = document.createElement('div');
+        wrap.className = 'inline-row';
+        const padInp = document.createElement('input');
+        padInp.type = 'number'; padInp.min = '1'; padInp.max = '6';
+        padInp.value = f.pad || 2;
+        padInp.title = '位數';
+        padInp.addEventListener('input', e => f.pad = Number(e.target.value) || 2);
+        const nextInp = document.createElement('input');
+        nextInp.type = 'number'; nextInp.min = '1';
+        nextInp.value = f.next || 1;
+        nextInp.title = '下一個序號';
+        nextInp.addEventListener('input', e => f.next = Number(e.target.value) || 1);
+        wrap.appendChild(padInp);
+        wrap.appendChild(nextInp);
+        cfgDiv.appendChild(wrap);
+      } else {
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.value = f.placeholder || '';
+        inp.placeholder = '輸入提示（可留空）';
+        inp.addEventListener('input', e => f.placeholder = e.target.value);
+        cfgDiv.appendChild(inp);
       }
 
-      function renderHistoryList() {
-        const list = document.getElementById('history-list');
-        const query = document.getElementById('history-search').value.trim().toLowerCase();
-        const filterTpl = document.getElementById('history-filter').value;
+      const actions = document.createElement('div');
+      actions.className = 'inline-row';
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button'; upBtn.className = 'btn btn-sm'; upBtn.textContent = '↑';
+      upBtn.disabled = idx === 0;
+      upBtn.onclick = () => {
+        [editingTemplateDraft.fields[idx - 1], editingTemplateDraft.fields[idx]] =
+          [editingTemplateDraft.fields[idx], editingTemplateDraft.fields[idx - 1]];
+        renderEditorFields();
+      };
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button'; delBtn.className = 'btn btn-sm btn-danger'; delBtn.textContent = '×';
+      delBtn.onclick = () => {
+        editingTemplateDraft.fields.splice(idx, 1);
+        renderEditorFields();
+      };
+      actions.appendChild(upBtn);
+      actions.appendChild(delBtn);
 
-        const filtered = state.history.filter(rec => {
-          if (filterTpl !== 'all' && rec.templateId !== filterTpl) return false;
-          if (!query) return true;
-          const hay = [
-            rec.filename,
-            rec.note || '',
-            rec.templateName || '',
-            ...Object.values(rec.values || {})
-          ].join(' ').toLowerCase();
-          return hay.includes(query);
-        });
+      row.appendChild(lblInput);
+      row.appendChild(typeSel);
+      row.appendChild(cfgDiv);
+      row.appendChild(actions);
+      container.appendChild(row);
+    });
+  }
 
-        document.getElementById('history-count-badge').textContent = filtered.length;
-        list.innerHTML = '';
+  function downloadFile(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
-        if (filtered.length === 0) {
-          list.innerHTML = `
-            <div class="text-center py-10 text-sm text-muted border border-dashed border-border rounded-xl">
-              暫無符合條件嘅命名紀錄
-            </div>`;
-          return;
+  document.addEventListener('DOMContentLoaded', () => {
+    loadData();
+    renderTabs();
+    renderGeneratorSelectors();
+    renderDynamicFields();
+    updatePreview();
+    renderHistory();
+
+    document.getElementById('activeTemplateSelect').addEventListener('change', e => {
+      state.activeTemplateId = e.target.value;
+      initCurrentValues();
+      renderDynamicFields();
+      updatePreview();
+    });
+
+    document.getElementById('includeExtToggle').addEventListener('change', updatePreview);
+    document.getElementById('extOverride').addEventListener('input', updatePreview);
+    document.getElementById('searchHistory').addEventListener('input', renderHistory);
+    document.getElementById('filterTemplate').addEventListener('change', renderHistory);
+
+    document.getElementById('sanitizeBtn').addEventListener('click', () => {
+      Object.keys(state.currentValues).forEach(k => {
+        if (typeof state.currentValues[k] === 'string') {
+          state.currentValues[k] = state.currentValues[k].replace(ILLEGAL_REGEX, '_');
         }
+      });
+      renderDynamicFields();
+      updatePreview();
+      showToast('已清理非法字元');
+    });
 
-        filtered.forEach(rec => {
-          const item = document.createElement('div');
-          item.className = 'rounded-xl border border-border bg-white hover:border-slate-300 p-3.5 transition space-y-2';
+    document.getElementById('copyNameBtn').addEventListener('click', () => {
+      const name = updatePreview();
+      if (name) copyText(name, '已複製檔名');
+    });
 
-          const top = document.createElement('div');
-          top.className = 'flex items-center justify-between gap-2 flex-wrap';
+    document.getElementById('copyAndSaveBtn').addEventListener('click', () => {
+      const name = updatePreview();
+      if (!name) return;
+      copyText(name, '已複製並儲存紀錄');
+      addHistoryEntry(name);
+    });
 
-          const badges = document.createElement('div');
-          badges.className = 'flex items-center gap-1.5 flex-wrap';
-          const tplBadge = document.createElement('span');
-          tplBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-md bg-brand/10 text-brand';
-          tplBadge.textContent = rec.templateName || '未知類型';
-          badges.appendChild(tplBadge);
+    document.getElementById('copyTsvBtn').addEventListener('click', () => {
+      const tpl = getActiveTemplate();
+      const name = updatePreview();
+      const note = document.getElementById('entryNote').value.trim();
+      const tsv = `${todayIso()}\t${tpl.name}\t${name}\t${note}`;
+      copyText(tsv, '已複製 TSV 行');
+    });
 
-          if (rec.revisionOf) {
-            const revBadge = document.createElement('span');
-            revBadge.className = 'text-[10px] font-medium px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200';
-            revBadge.textContent = '修訂版';
-            badges.appendChild(revBadge);
-          }
+    document.getElementById('closeEditModalBtn').addEventListener('click', () => {
+      document.getElementById('editModalBackdrop').classList.remove('open');
+    });
 
-          const time = document.createElement('span');
-          time.className = 'text-[11px] text-muted';
-          time.textContent = formatDateTime(rec.createdAt);
+    document.getElementById('overwriteEntryBtn').addEventListener('click', () => {
+      const item = state.history.find(h => h.id === editingHistoryId);
+      const tpl = item && state.templates.find(t => t.id === item.templateId);
+      if (!item || !tpl) return;
+      item.fieldValues = JSON.parse(JSON.stringify(editModalValues));
+      item.note = document.getElementById('editNoteInput').value.trim();
+      item.filename = assembleFilename(tpl, item.fieldValues, item.includeExt !== false, item.ext);
+      saveData();
+      renderHistory();
+      document.getElementById('editModalBackdrop').classList.remove('open');
+      showToast('已更新紀錄');
+    });
 
-          top.appendChild(badges);
-          top.appendChild(time);
+    document.getElementById('saveAsRevisionBtn').addEventListener('click', () => {
+      const item = state.history.find(h => h.id === editingHistoryId);
+      const tpl = item && state.templates.find(t => t.id === item.templateId);
+      if (!item || !tpl) return;
+      const newName = assembleFilename(tpl, editModalValues, item.includeExt !== false, item.ext);
+      const rev = {
+        id: 'h_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        templateId: item.templateId,
+        templateName: item.templateName,
+        filename: newName,
+        fieldValues: JSON.parse(JSON.stringify(editModalValues)),
+        includeExt: item.includeExt,
+        ext: item.ext,
+        note: document.getElementById('editNoteInput').value.trim(),
+        revisedFrom: item.filename,
+        createdAt: new Date().toISOString()
+      };
+      state.history.unshift(rev);
+      saveData();
+      renderHistory();
+      document.getElementById('editModalBackdrop').classList.remove('open');
+      showToast('已另存修訂版');
+    });
 
-          const fname = document.createElement('div');
-          fname.className = 'font-mono text-xs sm:text-sm font-semibold text-ink mono-preview select-all';
-          fname.textContent = rec.filename;
+    document.getElementById('newTemplateBtn').addEventListener('click', () => {
+      editingTemplateDraft = {
+        id: 'tpl_' + Date.now(),
+        name: '新文件類型',
+        separator: '_',
+        defaultExt: '.pdf',
+        fields: [
+          { id: 'f_' + Date.now(), label: '前綴', type: 'fixed', value: 'DOC' },
+          { id: 'f_' + (Date.now() + 1), label: '日期', type: 'date', format: 'YYYYMMDD' }
+        ]
+      };
+      openEditorUI('新增 Template');
+    });
 
-          item.appendChild(top);
-          item.appendChild(fname);
+    document.getElementById('closeEditorBtn').addEventListener('click', () => {
+      document.getElementById('templateEditorCard').style.display = 'none';
+    });
 
-          if (rec.note) {
-            const note = document.createElement('p');
-            note.className = 'text-xs text-muted';
-            note.textContent = `備註：${rec.note}`;
-            item.appendChild(note);
-          }
+    document.getElementById('addFieldRowBtn').addEventListener('click', () => {
+      if (!editingTemplateDraft) return;
+      editingTemplateDraft.fields.push({
+        id: 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        label: '新欄位',
+        type: 'text',
+        placeholder: ''
+      });
+      renderEditorFields();
+    });
 
-          const actions = document.createElement('div');
-          actions.className = 'flex items-center justify-end gap-1.5 pt-1';
+    document.getElementById('saveTemplateBtn').addEventListener('click', () => {
+      if (!editingTemplateDraft) return;
+      editingTemplateDraft.name = document.getElementById('tplNameInput').value.trim() || '未命名 Template';
+      editingTemplateDraft.separator = document.getElementById('tplSepSelect').value;
+      editingTemplateDraft.defaultExt = document.getElementById('tplExtInput').value.trim();
 
-          const btnCopy = document.createElement('button');
-          btnCopy.type = 'button';
-          btnCopy.className = 'text-xs font-medium px-2.5 py-1 rounded-lg bg-canvas hover:bg-slate-200/70 text-ink transition';
-          btnCopy.textContent = '複製';
-          btnCopy.onclick = () => copyText(rec.filename, '已複製舊檔名');
+      const idx = state.templates.findIndex(t => t.id === editingTemplateDraft.id);
+      if (idx >= 0) state.templates[idx] = editingTemplateDraft;
+      else state.templates.push(editingTemplateDraft);
 
-          const btnEdit = document.createElement('button');
-          btnEdit.type = 'button';
-          btnEdit.className = 'text-xs font-medium px-2.5 py-1 rounded-lg bg-canvas hover:bg-brand/10 hover:text-brand text-ink transition';
-          btnEdit.textContent = '編輯';
-          btnEdit.onclick = () => openEditHistoryModal(rec.id);
+      saveData();
+      document.getElementById('templateEditorCard').style.display = 'none';
+      renderTemplatesView();
+      showToast('已儲存 Template');
+    });
 
-          const btnDel = document.createElement('button');
-          btnDel.type = 'button';
-          btnDel.className = 'text-xs font-medium px-2.5 py-1 rounded-lg bg-canvas hover:bg-red-50 hover:text-red-600 text-muted transition';
-          btnDel.textContent = '刪除';
-          btnDel.onclick = () => {
-            askConfirm('刪除紀錄', `確定要刪除呢條紀錄嗎？\n${rec.filename}`, () => {
-              state.history = state.history.filter(x => x.id !== rec.id);
-              saveHistory();
-              renderHistoryList();
-              showToast('已刪除紀錄', 'info');
-            });
-          };
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const payload = JSON.stringify({
+        exportedAt: new Date().toISOString(),
+        templates: state.templates,
+        history: state.history
+      }, null, 2);
+      downloadFile(payload, `filename_gen_backup_${todayIso()}.json`, 'application/json');
+    });
 
-          actions.appendChild(btnCopy);
-          actions.appendChild(btnEdit);
-          actions.appendChild(btnDel);
-          item.appendChild(actions);
-
-          list.appendChild(item);
-        });
-      }
-
-      // Edit History Modal
-      function openEditHistoryModal(recId) {
-        const rec = state.history.find(x => x.id === recId);
-        if (!rec) return;
-        state.editingHistoryId = rec.id;
-        state.editHistoryValues = JSON.parse(JSON.stringify(rec.values || {}));
-        state.editHistoryExt = rec.ext || '';
-
-        const tokens = rec.tokensSnapshot || (state.templates.find(t => t.id === rec.templateId)?.tokens) || [];
-        document.getElementById('edit-history-subtitle').textContent = rec.templateName;
-        document.getElementById('edit-history-note').value = rec.note || '';
-
-        const container = document.getElementById('edit-history-fields');
-        container.innerHTML = '';
-
-        tokens.forEach(tok => {
-          const wrap = document.createElement('div');
-          const lbl = document.createElement('label');
-          lbl.className = 'block text-xs font-semibold text-ink mb-1';
-          lbl.textContent = tok.label;
-          wrap.appendChild(lbl);
-
-          if (tok.type === 'fixed') {
-            const box = document.createElement('div');
-            box.className = 'rounded-xl border border-border bg-canvas px-3 py-2 text-sm font-mono text-muted';
-            box.textContent = state.editHistoryValues[tok.id] ?? tok.value ?? '';
-            wrap.appendChild(box);
-          } else if (tok.type === 'date') {
-            const input = document.createElement('input');
-            input.type = 'date';
-            input.value = yyyymmddToISO(state.editHistoryValues[tok.id]);
-            input.className = 'w-full rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand';
-            input.oninput = (e) => {
-              state.editHistoryValues[tok.id] = isoToYYYYMMDD(e.target.value);
-              updateEditHistoryPreview(rec, tokens);
-            };
-            wrap.appendChild(input);
-          } else {
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.value = state.editHistoryValues[tok.id] || '';
-            input.className = 'w-full rounded-xl border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand';
-            input.oninput = (e) => {
-              state.editHistoryValues[tok.id] = e.target.value;
-              updateEditHistoryPreview(rec, tokens);
-            };
-            wrap.appendChild(input);
-          }
-          container.appendChild(wrap);
-        });
-
-        updateEditHistoryPreview(rec, tokens);
-        const modal = document.getElementById('edit-history-modal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-
-      function updateEditHistoryPreview(rec, tokens) {
-        const sep = rec.separator === undefined || rec.separator === null ? '_' : rec.separator;
-        const name = assembleFilename(tokens, state.editHistoryValues, sep, state.editHistoryExt);
-        document.getElementById('edit-history-preview').textContent = name;
-      }
-
-      function closeEditHistoryModal() {
-        const modal = document.getElementById('edit-history-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-        state.editingHistoryId = null;
-      }
-
-      function saveEditedHistory(asRevision) {
-        const idx = state.history.findIndex(x => x.id === state.editingHistoryId);
-        if (idx === -1) return;
-        const orig = state.history[idx];
-        const tokens = orig.tokensSnapshot || (state.templates.find(t => t.id === orig.templateId)?.tokens) || [];
-        const sep = orig.separator === undefined || orig.separator === null ? '_' : orig.separator;
-        const newName = assembleFilename(tokens, state.editHistoryValues, sep, state.editHistoryExt);
-        const newNote = document.getElementById('edit-history-note').value.trim();
-
-        if (asRevision) {
-          const revRecord = {
-            id: uid('hist'),
-            templateId: orig.templateId,
-            templateName: orig.templateName,
-            filename: newName,
-            note: newNote ? `${newNote} (修訂自 ${orig.filename})` : `修訂自 ${orig.filename}`,
-            createdAt: new Date().toISOString(),
-            values: JSON.parse(JSON.stringify(state.editHistoryValues)),
-            ext: state.editHistoryExt,
-            separator: sep,
-            tokensSnapshot: JSON.parse(JSON.stringify(tokens)),
-            revisionOf: orig.id,
-          };
-          state.history.unshift(revRecord);
-          showToast('已另存為修訂版');
-        } else {
-          state.history[idx] = {
-            ...orig,
-            filename: newName,
-            note: newNote,
-            values: JSON.parse(JSON.stringify(state.editHistoryValues)),
-          };
-          showToast('已更新原紀錄');
+    document.getElementById('importJsonInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!Array.isArray(data.templates)) throw new Error('Invalid format');
+          state.templates = data.templates;
+          state.history = Array.isArray(data.history) ? data.history : [];
+          state.activeTemplateId = state.templates[0].id;
+          initCurrentValues();
+          saveData();
+          showToast('JSON 還原成功');
+        } catch (err) {
+          alert('匯入失敗：JSON 格式唔正確。');
         }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
 
-        saveHistory();
-        closeEditHistoryModal();
-        renderHistoryList();
-      }
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const rows = [['日期時間', '文件類型', '檔名', '備註', '原修訂前檔名']];
+      state.history.forEach(h => {
+        rows.push([
+          new Date(h.createdAt).toLocaleString('zh-HK', { hour12: false }),
+          h.templateName || '',
+          h.filename || '',
+          h.note || '',
+          h.revisedFrom || ''
+        ]);
+      });
+      const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      downloadFile(csv, `filename_history_${todayIso()}.csv`, 'text/csv;charset=utf-8');
+    });
 
-      // Render: Template Manager
-      function renderTemplatesGrid() {
-        const grid = document.getElementById('templates-grid');
-        grid.innerHTML = '';
-
-        state.templates.forEach(tpl => {
-          const card = document.createElement('div');
-          card.className = 'bg-white rounded-2xl border border-border shadow-sm p-5 flex flex-col justify-between gap-4';
-
-          const header = document.createElement('div');
-          header.className = 'space-y-2';
-          header.innerHTML = `
-            <div class="flex items-start justify-between gap-2">
-              <h3 class="text-base font-bold text-ink">${tpl.name}</h3>
-              <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-canvas text-muted border border-border shrink-0">${tpl.defaultExt || '無副檔名'}</span>
-            </div>
-            <div class="text-xs text-muted">分隔符：<span class="font-mono font-semibold text-ink">${formatSeparatorLabel(tpl.separator)}</span></div>
-          `;
-
-          const tokenPills = document.createElement('div');
-          tokenPills.className = 'flex flex-wrap gap-1.5';
-          tpl.tokens.forEach(tok => {
-            const pill = document.createElement('span');
-            const typeColor = tok.type === 'fixed'
-              ? 'bg-slate-100 text-slate-600'
-              : tok.type === 'select'
-                ? 'bg-blue-50 text-blue-700'
-                : tok.type === 'date'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-canvas text-ink';
-            pill.className = `text-[11px] font-medium px-2 py-0.5 rounded-md border border-border/60 ${typeColor}`;
-            pill.textContent = tok.type === 'fixed' ? `${tok.label}:${tok.value}` : tok.label;
-            tokenPills.appendChild(pill);
-          });
-          header.appendChild(tokenPills);
-
-          const actions = document.createElement('div');
-          actions.className = 'flex items-center justify-end gap-2 pt-2 border-t border-border';
-
-          const btnEdit = document.createElement('button');
-          btnEdit.type = 'button';
-          btnEdit.className = 'px-3 py-1.5 rounded-lg bg-canvas hover:bg-brand/10 hover:text-brand text-xs font-semibold text-ink transition';
-          btnEdit.textContent = '編輯';
-          btnEdit.onclick = () => openTemplateModal(tpl.id);
-
-          const btnDel = document.createElement('button');
-          btnDel.type = 'button';
-          btnDel.className = 'px-3 py-1.5 rounded-lg bg-canvas hover:bg-red-50 hover:text-red-600 text-xs font-semibold text-muted transition';
-          btnDel.textContent = '刪除';
-          btnDel.onclick = () => {
-            if (state.templates.length <= 1) {
-              showToast('至少需要保留一個 Template', 'error');
-              return;
-            }
-            askConfirm('刪除 Template', `確定要刪除「${tpl.name}」嗎？過往紀錄唔會受影響。`, () => {
-              state.templates = state.templates.filter(t => t.id !== tpl.id);
-              if (state.activeTemplateId === tpl.id) {
-                state.activeTemplateId = state.templates[0].id;
-                initFormValuesForTemplate(getActiveTemplate());
-              }
-              saveTemplates();
-              renderTemplatesGrid();
-              renderGenerator();
-              showToast('已刪除 Template', 'info');
-            });
-          };
-
-          actions.appendChild(btnEdit);
-          actions.appendChild(btnDel);
-          card.appendChild(header);
-          card.appendChild(actions);
-          grid.appendChild(card);
-        });
-      }
-
-      // Template Editor Modal
-      function openTemplateModal(tplId = null) {
-        state.editingTemplateId = tplId;
-        const modal = document.getElementById('template-modal');
-        if (tplId) {
-          const tpl = state.templates.find(t => t.id === tplId);
-          document.getElementById('tpl-modal-title').textContent = '編輯 Template';
-          document.getElementById('tpl-name').value = tpl.name;
-          document.getElementById('tpl-sep').value = tpl.separator;
-          document.getElementById('tpl-ext').value = tpl.defaultExt || '';
-          state.draftTokens = JSON.parse(JSON.stringify(tpl.tokens));
-        } else {
-          document.getElementById('tpl-modal-title').textContent = '新增 Template';
-          document.getElementById('tpl-name').value = '';
-          document.getElementById('tpl-sep').value = '_';
-          document.getElementById('tpl-ext').value = '.pdf';
-          state.draftTokens = [
-            { id: uid('tok'), label: '類型代碼', type: 'fixed', value: 'DOC' },
-            { id: uid('tok'), label: '日期', type: 'date', value: '' },
-            { id: uid('tok'), label: '標題', type: 'text', value: '' },
-          ];
-        }
-        renderDraftTokens();
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-      }
-
-      function closeTemplateModal() {
-        const modal = document.getElementById('template-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-      }
-
-      function renderDraftTokens() {
-        const list = document.getElementById('tpl-tokens-list');
-        list.innerHTML = '';
-
-        state.draftTokens.forEach((tok, idx) => {
-          const row = document.createElement('div');
-          row.className = 'rounded-xl border border-border bg-canvas/50 p-3 space-y-2.5';
-
-          const top = document.createElement('div');
-          top.className = 'grid grid-cols-1 sm:grid-cols-12 gap-2 items-center';
-
-          const labelInput = document.createElement('input');
-          labelInput.type = 'text';
-          labelInput.value = tok.label;
-          labelInput.placeholder = '欄位名稱';
-          labelInput.className = 'sm:col-span-5 rounded-lg border border-border bg-white px-2.5 py-1.5 text-sm';
-          labelInput.oninput = (e) => { state.draftTokens[idx].label = e.target.value; };
-
-          const typeSel = document.createElement('select');
-          typeSel.className = 'sm:col-span-4 rounded-lg border border-border bg-white px-2.5 py-1.5 text-sm';
-          [
-            { v: 'fixed', t: '固定 (Fixed)' },
-            { v: 'select', t: '選單 (Select)' },
-            { v: 'text', t: '文字 (Text)' },
-            { v: 'date', t: '日期 (YYYYMMDD)' },
-            { v: 'seq', t: '流水號 (Seq)' },
-          ].forEach(opt => {
-            const o = document.createElement('option');
-            o.value = opt.v;
-            o.textContent = opt.t;
-            if (tok.type === opt.v) o.selected = true;
-            typeSel.appendChild(o);
-          });
-          typeSel.onchange = (e) => {
-            state.draftTokens[idx].type = e.target.value;
-            if (e.target.value === 'select' && !state.draftTokens[idx].options) {
-              state.draftTokens[idx].options = ['OptionA', 'OptionB'];
-              state.draftTokens[idx].allowCustom = true;
-            }
-            renderDraftTokens();
-          };
-
-          const ctrls = document.createElement('div');
-          ctrls.className = 'sm:col-span-3 flex items-center justify-end gap-1';
-
-          const btnUp = document.createElement('button');
-          btnUp.type = 'button';
-          btnUp.textContent = '↑';
-          btnUp.disabled = idx === 0;
-          btnUp.className = 'w-7 h-7 rounded-lg bg-white border border-border text-xs font-bold disabled:opacity-30 hover:bg-canvas';
-          btnUp.onclick = () => {
-            const [m] = state.draftTokens.splice(idx, 1);
-            state.draftTokens.splice(idx - 1, 0, m);
-            renderDraftTokens();
-          };
-
-          const btnDown = document.createElement('button');
-          btnDown.type = 'button';
-          btnDown.textContent = '↓';
-          btnDown.disabled = idx === state.draftTokens.length - 1;
-          btnDown.className = 'w-7 h-7 rounded-lg bg-white border border-border text-xs font-bold disabled:opacity-30 hover:bg-canvas';
-          btnDown.onclick = () => {
-            const [m] = state.draftTokens.splice(idx, 1);
-            state.draftTokens.splice(idx + 1, 0, m);
-            renderDraftTokens();
-          };
-
-          const btnRm = document.createElement('button');
-          btnRm.type = 'button';
-          btnRm.textContent = '×';
-          btnRm.className = 'w-7 h-7 rounded-lg bg-white border border-border text-sm font-bold text-red-500 hover:bg-red-50';
-          btnRm.onclick = () => {
-            state.draftTokens.splice(idx, 1);
-            renderDraftTokens();
-          };
-
-          ctrls.appendChild(btnUp);
-          ctrls.appendChild(btnDown);
-          ctrls.appendChild(btnRm);
-
-          top.appendChild(labelInput);
-          top.appendChild(typeSel);
-          top.appendChild(ctrls);
-          row.appendChild(top);
-
-          // Extra config by type
-          if (tok.type === 'fixed') {
-            const valInput = document.createElement('input');
-            valInput.type = 'text';
-            valInput.value = tok.value || '';
-            valInput.placeholder = '固定顯示文字 (例如：PO)';
-            valInput.className = 'w-full rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs font-mono';
-            valInput.oninput = (e) => { state.draftTokens[idx].value = e.target.value; };
-            row.appendChild(valInput);
-          } else if (tok.type === 'select') {
-            const optInput = document.createElement('input');
-            optInput.type = 'text';
-            optInput.value = (tok.options || []).join(', ');
-            optInput.placeholder = '選項以逗號分隔，例如：IT, Admin, Facility';
-            optInput.className = 'w-full rounded-lg border border-border bg-white px-2.5 py-1.5 text-xs';
-            optInput.oninput = (e) => {
-              state.draftTokens[idx].options = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
-            };
-            const chkWrap = document.createElement('label');
-            chkWrap.className = 'inline-flex items-center gap-2 text-xs text-muted cursor-pointer';
-            const chk = document.createElement('input');
-            chk.type = 'checkbox';
-            chk.checked = !!tok.allowCustom;
-            chk.onchange = (e) => { state.draftTokens[idx].allowCustom = e.target.checked; };
-            chkWrap.appendChild(chk);
-            chkWrap.appendChild(document.createTextNode('允許用戶選擇「其他／自訂輸入」'));
-            row.appendChild(optInput);
-            row.appendChild(chkWrap);
-          } else if (tok.type === 'seq') {
-            const chkWrap = document.createElement('label');
-            chkWrap.className = 'inline-flex items-center gap-2 text-xs text-muted cursor-pointer';
-            const chk = document.createElement('input');
-            chk.type = 'checkbox';
-            chk.checked = tok.autoInc !== false;
-            chk.onchange = (e) => { state.draftTokens[idx].autoInc = e.target.checked; };
-            chkWrap.appendChild(chk);
-            chkWrap.appendChild(document.createTextNode('儲存紀錄後自動遞增序號 (01, 02...)'));
-            row.appendChild(chkWrap);
-          }
-
-          list.appendChild(row);
-        });
-      }
-
-      function saveTemplateFromModal() {
-        const name = document.getElementById('tpl-name').value.trim();
-        if (!name) {
-          showToast('請輸入 Template 名稱', 'error');
-          return;
-        }
-        if (state.draftTokens.length === 0) {
-          showToast('請至少保留一個欄位', 'error');
-          return;
-        }
-        const tplObj = {
-          id: state.editingTemplateId || uid('tpl'),
-          name,
-          separator: document.getElementById('tpl-sep').value,
-          defaultExt: document.getElementById('tpl-ext').value,
-          tokens: JSON.parse(JSON.stringify(state.draftTokens)),
-        };
-
-        if (state.editingTemplateId) {
-          const i = state.templates.findIndex(t => t.id === state.editingTemplateId);
-          if (i !== -1) state.templates[i] = tplObj;
-          showToast('已更新 Template');
-        } else {
-          state.templates.push(tplObj);
-          state.activeTemplateId = tplObj.id;
-          showToast('已新增 Template');
-        }
-
-        saveTemplates();
-        initFormValuesForTemplate(getActiveTemplate());
-        closeTemplateModal();
-        renderTemplatesGrid();
-        renderGenerator();
-      }
-
-      // Backup / Export
-      function downloadFile(content, filename, mime) {
-        const blob = new Blob([content], { type: mime });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      }
-
-      // Wire Events
-      function bindEvents() {
-        // Tabs
-        document.querySelectorAll('.nav-tab').forEach(btn => {
-          btn.onclick = () => switchTab(btn.dataset.tab);
-        });
-
-        // Generator
-        document.getElementById('template-select').onchange = (e) => {
-          state.activeTemplateId = e.target.value;
-          initFormValuesForTemplate(getActiveTemplate());
-          renderGenerator();
-        };
-
-        document.getElementById('ext-select').onchange = updateLivePreview;
-        document.getElementById('btn-sanitize').onclick = sanitizeCurrentForm;
-
-        document.getElementById('btn-reset-form').onclick = () => {
-          initFormValuesForTemplate(getActiveTemplate());
-          document.getElementById('gen-note').value = '';
-          renderDynamicFields(getActiveTemplate());
-          updateLivePreview();
-          showToast('已重設欄位', 'info');
-        };
-
-        document.getElementById('btn-copy-only').onclick = () => {
-          const fname = document.getElementById('live-preview-text').textContent;
-          copyText(fname, '已複製檔名');
-        };
-
-        document.getElementById('btn-copy-save').onclick = () => {
-          const rec = saveCurrentRecord();
-          if (rec) copyText(rec.filename, '已複製並儲存紀錄');
-        };
-
-        document.getElementById('btn-copy-tsv').onclick = () => {
-          const tpl = getActiveTemplate();
-          const fname = document.getElementById('live-preview-text').textContent;
-          const note = document.getElementById('gen-note').value.trim();
-          const tsv = [getTodayISO(), tpl.name, fname, note].join('\t');
-          copyText(tsv, '已複製表格列 (TSV)，可直接貼入 Excel');
-        };
-
-        // History Search & Filter
-        document.getElementById('history-search').oninput = renderHistoryList;
-        document.getElementById('history-filter').onchange = renderHistoryList;
-
-        // Edit History Modal
-        document.getElementById('close-edit-history').onclick = closeEditHistoryModal;
-        document.getElementById('btn-overwrite-history').onclick = () => saveEditedHistory(false);
-        document.getElementById('btn-save-revision').onclick = () => saveEditedHistory(true);
-
-        // Template Modal
-        document.getElementById('btn-new-template').onclick = () => openTemplateModal(null);
-        document.getElementById('close-tpl-modal').onclick = closeTemplateModal;
-        document.getElementById('btn-cancel-tpl').onclick = closeTemplateModal;
-        document.getElementById('btn-add-token').onclick = () => {
-          state.draftTokens.push({ id: uid('tok'), label: '新欄位', type: 'text', value: '' });
-          renderDraftTokens();
-        };
-        document.getElementById('btn-save-tpl').onclick = saveTemplateFromModal;
-
-        // Backup / Export
-        document.getElementById('btn-export-json').onclick = () => {
-          const payload = JSON.stringify({
-            exportedAt: new Date().toISOString(),
-            templates: state.templates,
-            history: state.history,
-          }, null, 2);
-          downloadFile(payload, `filename_generator_backup_${getTodayYYYYMMDD()}.json`, 'application/json');
-          showToast('已下載 JSON 備份');
-        };
-
-        document.getElementById('input-import-json').onchange = (e) => {
-          const file = e.target.files[0];
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            try {
-              const data = JSON.parse(reader.result);
-              if (Array.isArray(data.templates)) state.templates = data.templates;
-              if (Array.isArray(data.history)) state.history = data.history;
-              saveTemplates();
-              saveHistory();
-              state.activeTemplateId = state.templates[0]?.id || null;
-              initFormValuesForTemplate(getActiveTemplate());
-              renderGenerator();
-              showToast('已成功匯入 JSON 備份');
-            } catch {
-              showToast('JSON 檔案格式無效', 'error');
-            }
-          };
-          reader.readAsText(file);
-          e.target.value = '';
-        };
-
-        document.getElementById('btn-export-csv').onclick = () => {
-          const header = ['建立時間', '文件類型', '檔名', '備註'];
-          const rows = state.history.map(r => [
-            formatDateTime(r.createdAt),
-            r.templateName || '',
-            r.filename || '',
-            (r.note || '').replace(/"/g, '""'),
-          ].map(v => `"${v}"`).join(','));
-          const csv = '\uFEFF' + [header.join(','), ...rows].join('\n');
-          downloadFile(csv, `filename_history_${getTodayYYYYMMDD()}.csv`, 'text/csv;charset=utf-8;');
-          showToast('已下載 CSV 報表');
-        };
-
-        document.getElementById('btn-reset-all').onclick = () => {
-          askConfirm('重設全部資料', '確定要清除現有所有 Template 同紀錄，還原為預設示範資料嗎？', () => {
-            state.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
-            state.history = JSON.parse(JSON.stringify(DEFAULT_HISTORY));
-            state.activeTemplateId = state.templates[0].id;
-            saveTemplates();
-            saveHistory();
-            initFormValuesForTemplate(getActiveTemplate());
-            renderGenerator();
-            showToast('已重設為預設示範資料', 'info');
-          });
-        };
-      }
-
-      // Initialize
+    document.getElementById('resetDataBtn').addEventListener('click', () => {
+      if (!confirm('確定清空所有資料並還原預設？')) return;
+      localStorage.removeItem(STORAGE_KEY);
       loadData();
-      initFormValuesForTemplate(getActiveTemplate());
-      bindEvents();
-      renderGenerator();
-    })();
-  </script>
+      saveData();
+      showToast('已還原預設設定');
+    });
+  });
+</script>
 </body>
 </html>
