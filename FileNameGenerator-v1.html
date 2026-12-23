@@ -345,6 +345,7 @@
               <option value="_">底線 ( _ )</option>
               <option value="-">連字號 ( - )</option>
               <option value=" ">空格 ( Space )</option>
+              <option value="">無 (沒有分隔符號)</option>
             </select>
           </div>
           <div>
@@ -520,18 +521,41 @@
         editingTemplateId: null,
         draftTokens: [],
       };
+      function formatSeparatorLabel(sep) {
+        if (sep === '') return '無';
+        if (sep === ' ') return '空格';
+        return sep;
+      }
 
-      // Load & Save
+      function assembleFilename(tokens, values, separator, ext) {
+        const sep = separator === undefined || separator === null ? '_' : separator;
+        const parts = tokens
+          .map(tok => (values[tok.id] ?? '').toString().trim())
+          .filter(v => v.length > 0);
+        return parts.join(sep) + (ext || '');
+      }
+
       function loadData() {
         try {
-          const t = JSON.parse(localStorage.getItem(STORAGE_KEYS.templates));
-          const h = JSON.parse(localStorage.getItem(STORAGE_KEYS.history));
-          state.templates = Array.isArray(t) && t.length > 0 ? t : JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
-          state.history = Array.isArray(h) ? h : JSON.parse(JSON.stringify(DEFAULT_HISTORY));
+          const savedTpl = localStorage.getItem(STORAGE_KEYS.templates);
+          state.templates = savedTpl ? JSON.parse(savedTpl) : JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
+          if (!Array.isArray(state.templates) || state.templates.length === 0) {
+            state.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
+          }
         } catch {
           state.templates = JSON.parse(JSON.stringify(DEFAULT_TEMPLATES));
+        }
+
+        try {
+          const savedHist = localStorage.getItem(STORAGE_KEYS.history);
+          state.history = savedHist ? JSON.parse(savedHist) : JSON.parse(JSON.stringify(DEFAULT_HISTORY));
+          if (!Array.isArray(state.history)) {
+            state.history = JSON.parse(JSON.stringify(DEFAULT_HISTORY));
+          }
+        } catch {
           state.history = JSON.parse(JSON.stringify(DEFAULT_HISTORY));
         }
+
         if (!state.activeTemplateId || !state.templates.some(x => x.id === state.activeTemplateId)) {
           state.activeTemplateId = state.templates[0]?.id || null;
         }
@@ -642,13 +666,6 @@
         if (extSel) extSel.value = tpl.defaultExt || '';
       }
 
-      function assembleFilename(tokens, values, separator, ext) {
-        const parts = tokens
-          .map(tok => (values[tok.id] ?? '').toString().trim())
-          .filter(v => v.length > 0);
-        return parts.join(separator || '_') + (ext || '');
-      }
-
       function formatDateTime(iso) {
         const d = new Date(iso);
         if (isNaN(d.getTime())) return iso;
@@ -690,8 +707,7 @@
         const tpl = getActiveTemplate();
         if (!tpl) return;
 
-        const sepLabel = tpl.separator === ' ' ? '空格' : tpl.separator;
-        document.getElementById('gen-separator-badge').textContent = `分隔符: ${sepLabel}`;
+        document.getElementById('gen-separator-badge').textContent = `分隔符: ${formatSeparatorLabel(tpl.separator)}`;
 
         renderDynamicFields(tpl);
         updateLivePreview();
@@ -1086,7 +1102,8 @@
       }
 
       function updateEditHistoryPreview(rec, tokens) {
-        const name = assembleFilename(tokens, state.editHistoryValues, rec.separator || '_', state.editHistoryExt);
+        const sep = rec.separator === undefined || rec.separator === null ? '_' : rec.separator;
+        const name = assembleFilename(tokens, state.editHistoryValues, sep, state.editHistoryExt);
         document.getElementById('edit-history-preview').textContent = name;
       }
 
@@ -1102,7 +1119,8 @@
         if (idx === -1) return;
         const orig = state.history[idx];
         const tokens = orig.tokensSnapshot || (state.templates.find(t => t.id === orig.templateId)?.tokens) || [];
-        const newName = assembleFilename(tokens, state.editHistoryValues, orig.separator || '_', state.editHistoryExt);
+        const sep = orig.separator === undefined || orig.separator === null ? '_' : orig.separator;
+        const newName = assembleFilename(tokens, state.editHistoryValues, sep, state.editHistoryExt);
         const newNote = document.getElementById('edit-history-note').value.trim();
 
         if (asRevision) {
@@ -1115,7 +1133,7 @@
             createdAt: new Date().toISOString(),
             values: JSON.parse(JSON.stringify(state.editHistoryValues)),
             ext: state.editHistoryExt,
-            separator: orig.separator || '_',
+            separator: sep,
             tokensSnapshot: JSON.parse(JSON.stringify(tokens)),
             revisionOf: orig.id,
           };
@@ -1152,7 +1170,7 @@
               <h3 class="text-base font-bold text-ink">${tpl.name}</h3>
               <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-canvas text-muted border border-border shrink-0">${tpl.defaultExt || '無副檔名'}</span>
             </div>
-            <div class="text-xs text-muted">分隔符：<span class="font-mono font-semibold text-ink">${tpl.separator === ' ' ? '空格' : tpl.separator}</span></div>
+            <div class="text-xs text-muted">分隔符：<span class="font-mono font-semibold text-ink">${formatSeparatorLabel(tpl.separator)}</span></div>
           `;
 
           const tokenPills = document.createElement('div');
